@@ -1,0 +1,55 @@
+# GoReleaser — process-compose-webui v0.1.0
+# Triggered by .github/workflows/release.yml on tags v*.
+version: 2
+
+project_name: process-compose-webui
+
+before:
+  hooks:
+    - go mod tidy
+    - go vet ./...
+
+builds:
+  - id: process-compose-webui
+    main: ./cmd/process-compose-webui
+    binary: process-compose-webui
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+      - -X github.com/rodvieirasilva/process-compose-webui/internal/version.Version={{ .Version }}
+      - -X github.com/rodvieirasilva/process-compose-webui/internal/version.Commit={{ .Commit }}
+      - -X github.com/rodvieirasilva/process-compose-webui/internal/version.Date={{ .Date }}
+      - -X github.com/rodvieirasilva/process-compose-webui/internal/version.ReleaseURL=https://github.com/rodvieirasilva/process-compose-webui/releases/tag/{{ .Tag }}
+    flags:
+      - -trimpath
+
+archives:
+  - id: process-compose-webui
+    formats: [tar.gz]
+    name_template: "process-compose-webui_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - config.example.yaml
+      - process-compose.yaml
+
+checksum:
+  name_template: "checksums.txt"
+  algorithm: sha256
+
+sboms:
+  - artifacts: archive
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
