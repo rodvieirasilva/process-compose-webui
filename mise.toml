@@ -21,9 +21,13 @@ run = "make build"
 description = "Build linux amd64 + arm64 binaries"
 run = "make build-all"
 
+[tasks.frontend]
+description = "Build the frontend and stage dist into cmd/process-compose-webui/dist"
+run = "make frontend"
+
 [tasks.lint]
 description = "go vet + gofmt check + svelte-check + shellcheck"
-run = "test -z \"$(gofmt -l cmd internal test)\" && go vet ./... && cd test/mock-pc && go vet ./... && cd ../.. && cd frontend && npm run check && cd .. && shellcheck test/*.sh"
+run = "test -d cmd/process-compose-webui/dist || make frontend && test -z \"$(gofmt -l cmd internal test)\" && go vet ./... && cd test/mock-pc && go vet ./... && cd ../.. && cd frontend && npm run check && cd .. && shellcheck test/*.sh"
 
 [tasks.format]
 description = "Auto-format Go and frontend code"
@@ -39,7 +43,7 @@ run = "npx -y jscpd@4.0.4 --min-lines 20 --min-tokens 80 --threshold 5 cmd inter
 
 [tasks.test]
 description = "Go unit tests with coverage (config/history/api) + svelte-check"
-run = "go test ./internal/... -coverprofile=.build/coverage.out -covermode=atomic && go tool cover -func=.build/coverage.out | tail -1 && cd frontend && npm run check"
+run = "mkdir -p .build && go test ./internal/... -coverprofile=.build/coverage.out -covermode=atomic && go tool cover -func=.build/coverage.out | tail -1 && cd frontend && npm run check"
 
 [tasks.test-e2e]
 description = "End-to-end test against two mock process-compose instances"
@@ -55,7 +59,7 @@ run = "echo 'media: no automated screenshot tooling yet (see docs/media.md); add
 
 [tasks.check]
 description = "Run all pre-commit/CI checks in one command"
-depends = ["lint", "format-check", "test", "test-e2e", "secrets"]
+run = "mise run frontend && mise run lint && mise run format-check && mise run test && mise run test-e2e && mise run secrets"
 
 [tasks.release]
 description = "Dry-run GoReleaser locally (no publish)"

@@ -9,7 +9,7 @@
 	}: { onOpen: (name: string, instanceId: string) => void; instanceId?: string } = $props();
 
 	const cluster = clusterQuery();
-	const single = instanceProcessesQuery(instanceId === 'all' ? '' : instanceId);
+	const single = $derived(instanceProcessesQuery(instanceId === 'all' ? '' : instanceId));
 	const list = $derived.by((): ProcessInfo[] => {
 		if (instanceId === 'all') {
 			return ($cluster.data?.instances ?? []).flatMap((inst) =>

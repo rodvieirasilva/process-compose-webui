@@ -16,7 +16,7 @@
 	} = $props();
 
 	const cluster = clusterQuery();
-	const single = instanceProcessesQuery(instanceId === 'all' ? '' : instanceId);
+	const single = $derived(instanceProcessesQuery(instanceId === 'all' ? '' : instanceId));
 	const processes = $derived(instanceId === 'all' ? cluster : single);
 
 	let filter: 'all' | 'Running' | 'Stopped' | 'Failed' = $state('all');

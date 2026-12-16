@@ -108,13 +108,16 @@
 								<td class="px-2 py-2.5 font-mono text-xs">{portsText(p)}</td>
 								<td class="px-2 py-2.5">{p.health ?? '—'}</td>
 								<td class="px-4 py-2.5">
-									<div class="flex justify-end gap-1" onclick={(e) => e.stopPropagation()}>
+									<div class="flex justify-end gap-1">
 										<button
 											class="rounded-lg border border-border p-1.5 hover:bg-muted disabled:opacity-40"
 											disabled={p.state === 'Running'}
 											aria-label="Start {p.name}"
 											title="Start"
-											onclick={() => doAction(p.name, 'start')}
+											onclick={(e) => {
+												e.stopPropagation();
+												doAction(p.name, 'start');
+											}}
 										>
 											<Play class="h-4 w-4" />
 										</button>
@@ -122,7 +125,10 @@
 											class="rounded-lg border border-border p-1.5 hover:bg-muted"
 											aria-label="Restart {p.name}"
 											title="Restart"
-											onclick={() => doAction(p.name, 'restart')}
+											onclick={(e) => {
+												e.stopPropagation();
+												doAction(p.name, 'restart');
+											}}
 										>
 											<RotateCw class="h-4 w-4" />
 										</button>
@@ -131,7 +137,10 @@
 											disabled={p.state === 'Stopped'}
 											aria-label="Stop {p.name}"
 											title="Stop"
-											onclick={() => onStopRequest(p.name)}
+											onclick={(e) => {
+												e.stopPropagation();
+												onStopRequest(p.name);
+											}}
 										>
 											<Square class="h-4 w-4" />
 										</button>
@@ -139,7 +148,10 @@
 											class="rounded-lg border border-border p-1.5 hover:bg-muted"
 											aria-label="Logs for {p.name}"
 											title="Logs"
-											onclick={() => onOpen(p.name)}
+											onclick={(e) => {
+												e.stopPropagation();
+												onOpen(p.name);
+											}}
 										>
 											<ScrollText class="h-4 w-4" />
 										</button>

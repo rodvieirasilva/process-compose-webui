@@ -21,8 +21,8 @@
 		instanceId = 'default'
 	}: { name: string; onClose: () => void; instanceId?: string } = $props();
 
-	const detail = processQuery(name, instanceId);
-	const history = historyQuery(name, 100, instanceId);
+	const detail = $derived(processQuery(name, instanceId));
+	const history = $derived(historyQuery(name, 100, instanceId));
 
 	// --- drawer sizing ---
 	let width = $state(560);
@@ -259,22 +259,21 @@
 				{:else}
 					{#each filtered as line, i (i)}
 						{@const parsed = tryParseJson(line)}
-						<div
-							class="cursor-pointer hover:bg-white/5 {wrap
-								? 'whitespace-pre-wrap break-words'
-								: 'whitespace-pre'}"
-							role={parsed ? 'button' : undefined}
-							tabindex={parsed ? 0 : undefined}
-							onclick={() => {
-								if (parsed) prettyJson = JSON.stringify(parsed, null, 2);
-							}}
-							onkeydown={(e) => {
-								if (parsed && (e.key === 'Enter' || e.key === ' '))
-									prettyJson = JSON.stringify(parsed, null, 2);
-							}}
-						>
-							{@html ansiToHtml(line)}
-						</div>
+						{#if parsed}
+							<button
+								type="button"
+								class="block w-full cursor-pointer text-left hover:bg-white/5 {wrap
+									? 'whitespace-pre-wrap break-words'
+									: 'whitespace-pre'}"
+								onclick={() => (prettyJson = JSON.stringify(parsed, null, 2))}
+							>
+								{@html ansiToHtml(line)}
+							</button>
+						{:else}
+							<div class={wrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'}>
+								{@html ansiToHtml(line)}
+							</div>
+						{/if}
 					{/each}
 				{/if}
 			</div>

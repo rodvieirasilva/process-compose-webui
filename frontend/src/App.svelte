@@ -43,13 +43,13 @@
 	const cluster = clusterQuery();
 	const instances = instancesQuery();
 	const version = versionQuery();
-	const project = projectQuery(selectedInstance === 'all' ? 'default' : selectedInstance);
-	const allHistory = historyQuery(
-		undefined,
-		100,
-		selectedInstance === 'all' ? 'default' : selectedInstance
+	const project = $derived(projectQuery(selectedInstance === 'all' ? 'default' : selectedInstance));
+	const allHistory = $derived(
+		historyQuery(undefined, 100, selectedInstance === 'all' ? 'default' : selectedInstance)
 	);
-	const stopAll = stopAllMutation(selectedInstance === 'all' ? 'default' : selectedInstance);
+	const stopAll = $derived(
+		stopAllMutation(selectedInstance === 'all' ? 'default' : selectedInstance)
+	);
 
 	function selectInstance(id: string) {
 		selectedInstance = id;
