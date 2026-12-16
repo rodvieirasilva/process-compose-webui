@@ -1,0 +1,26 @@
+# Build outputs
+node_modules/
+dist/
+.build/
+/process-compose-webui
+/process-compose-webui-*
+*.test
+coverage.out
+
+# Local config & history (config.example.yaml is the checked-in template)
+config.yaml
+history*.jsonl
+*.tmp
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.mise.local.toml
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
