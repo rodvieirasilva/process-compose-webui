@@ -52,6 +52,7 @@ param(
     [string]$ServiceAccountUser,
     [string]$ServiceAccountPassword,
     [string]$InstallDir = (Join-Path $env:ProgramData 'process-compose-service'),
+    [string]$WinSWExe,
     [string]$WinSWUrl = 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe',
     [switch]$Restart,
     [switch]$Uninstall
@@ -96,7 +97,9 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $logDir = Join-Path $InstallDir 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
-if (-not (Test-Path $serviceExe)) {
+if ($WinSWExe) {
+    Copy-Item (Resolve-Path $WinSWExe).Path $serviceExe -Force
+} elseif (-not (Test-Path $serviceExe)) {
     Write-Host "Downloading WinSW from $WinSWUrl"
     Invoke-WebRequest -UseBasicParsing -Uri $WinSWUrl -OutFile $serviceExe
 }
