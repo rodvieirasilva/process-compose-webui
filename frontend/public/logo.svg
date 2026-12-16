@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="process-compose-webui">
+  <defs>
+    <linearGradient id="flame" x1="32" y1="25" x2="32" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fbbf24"/>
+      <stop offset="1" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="32" y1="26" x2="32" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fde68a"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#09090b"/>
+  <rect x="4.75" y="4.75" width="54.5" height="54.5" rx="11.25" stroke="#27272a" stroke-width="1.5"/>
+  <!-- app window -->
+  <rect x="9" y="13" width="46" height="38" rx="6" fill="#111113" stroke="#3f3f46" stroke-width="1.5"/>
+  <path d="M9 21.5h46" stroke="#3f3f46" stroke-width="1.5"/>
+  <circle cx="14.5" cy="17.25" r="1.5" fill="#52525b"/>
+  <circle cx="19.5" cy="17.25" r="1.5" fill="#52525b"/>
+  <circle cx="24.5" cy="17.25" r="1.5" fill="#10b981"/>
+  <!-- flame: process-compose, now in a UI -->
+  <path d="M32 46.5c-5.9 0-10.2-4.1-10.2-9.6 0-5.2 4-8.5 6.2-11.9.7 2.7 2 4.3 3.6 5.2.5-3.9 1.9-7.3 4.5-10.2 1.2 4.2 6 8.2 6 16.9 0 5.5-4.2 9.6-10.1 9.6z" fill="url(#flame)"/>
+  <path d="M32 43.6c-2.7 0-4.7-1.9-4.7-4.5 0-2.4 1.9-4 2.9-5.5.3 1.2.9 2 1.6 2.4.2-1.8.8-3.4 2-4.7.6 2 2.8 3.9 2.8 8 0 2.5-1.9 4.3-4.6 4.3z" fill="url(#glow)"/>
+</svg>
