@@ -100,11 +100,24 @@ func (rt *InstanceRuntime) fetchPorts(ctx context.Context, name string) ([]int, 
 	if err != nil {
 		return nil, err
 	}
-	var wrapped struct {
-		Ports []int `json:"ports"`
+	// process-compose v1.x: {"name":…,"tcp_ports":[…],"udp_ports":[…]};
+	// older shapes use {"ports":[…]} or a bare array.
+	var shape struct {
+		Ports    []int `json:"ports"`
+		TCPPorts []int `json:"tcp_ports"`
+		UDPPorts []int `json:"udp_ports"`
 	}
-	if err := json.Unmarshal(body, &wrapped); err == nil && wrapped.Ports != nil {
-		return wrapped.Ports, nil
+	if err := json.Unmarshal(body, &shape); err == nil {
+		all := append(append(append([]int{}, shape.TCPPorts...), shape.UDPPorts...), shape.Ports...)
+		seen := make(map[int]bool, len(all))
+		out := make([]int, 0, len(all))
+		for _, p := range all {
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
+		return out, nil
 	}
 	var arr []int
 	if err := json.Unmarshal(body, &arr); err != nil {

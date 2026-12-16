@@ -168,7 +168,9 @@ func TestProcessesPortsAggregatesAndCaches(t *testing.T) {
 			_ = json.NewEncoder(w).Encode([]map[string]any{{"name": "adguard"}, {"name": "bot"}})
 		case strings.HasPrefix(r.URL.Path, "/api/v1/process/ports/"):
 			atomic.AddInt32(&calls, 1)
-			_ = json.NewEncoder(w).Encode(map[string]any{"ports": []int{5353, 8080}})
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"name": "adguard", "tcp_ports": []int{5353, 8080}, "udp_ports": []int{5353, 53},
+			})
 		default:
 			http.NotFound(w, r)
 		}
@@ -187,7 +189,7 @@ func TestProcessesPortsAggregatesAndCaches(t *testing.T) {
 		if err := json.Unmarshal(rec.Body.Bytes(), &ports); err != nil {
 			t.Fatal(err)
 		}
-		if len(ports) != 2 || len(ports["adguard"]) != 2 || ports["adguard"][0] != 5353 {
+		if len(ports) != 2 || len(ports["adguard"]) != 3 || ports["adguard"][0] != 5353 || ports["adguard"][2] != 53 {
 			t.Fatalf("unexpected ports: %+v", ports)
 		}
 	}
