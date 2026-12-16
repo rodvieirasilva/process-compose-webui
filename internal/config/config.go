@@ -31,6 +31,7 @@ type Instance struct {
 	Color       string   `yaml:"color"`
 	APIURL      string   `yaml:"api_url"`
 	TokenEnv    string   `yaml:"token_env"`
+	NoAuth      bool     `yaml:"no_auth"`
 	HistoryPath string   `yaml:"history_path"`
 	Enabled     bool     `yaml:"enabled"`
 	Tags        []string `yaml:"tags"`
@@ -39,6 +40,11 @@ type Instance struct {
 	Token string `yaml:"-"`
 	// HasToken reports whether a token was found for this instance.
 	HasToken bool `yaml:"-"`
+}
+
+// HasAuth reports whether this instance is ready to send requests (token or explicit no_auth).
+func (i Instance) HasAuth() bool {
+	return i.NoAuth || i.HasToken
 }
 
 // Defaults for UI behaviour.
@@ -136,12 +142,14 @@ func applyEnv(cfg Config) Config {
 func resolveTokens(cfg Config) Config {
 	for i := range cfg.Instances {
 		inst := &cfg.Instances[i]
-		if inst.TokenEnv == "" {
+		if !inst.NoAuth && inst.TokenEnv == "" {
 			inst.TokenEnv = "PC_API_TOKEN"
 		}
-		if v := os.Getenv(inst.TokenEnv); v != "" {
-			inst.Token = v
-			inst.HasToken = true
+		if inst.TokenEnv != "" {
+			if v := os.Getenv(inst.TokenEnv); v != "" {
+				inst.Token = v
+				inst.HasToken = true
+			}
 		}
 		if inst.HistoryPath == "" {
 			inst.HistoryPath = "history-" + inst.ID + ".jsonl"
@@ -198,7 +206,7 @@ func (c Config) Validate() []string {
 		if !inst.Enabled {
 			continue
 		}
-		if !inst.HasToken {
+		if !inst.NoAuth && !inst.HasToken {
 			problems = append(problems, p+".token_env "+inst.TokenEnv+" is not set (instance will be unauthenticated)")
 		}
 	}

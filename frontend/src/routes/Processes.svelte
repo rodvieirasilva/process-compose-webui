@@ -33,14 +33,29 @@
 				}))
 			);
 		}
-		const d = $single.data;
+		const d = $single.data as
+			ProcessInfo[] | { data?: ProcessInfo[] } | Record<string, ProcessInfo> | undefined;
 		if (!d) return [];
-		if (Array.isArray(d)) return d.map((proc) => ({ ...proc, instanceId }));
-		return Object.entries(d).map(([name, proc]) => ({
-			...(proc as ProcessInfo),
-			name,
-			instanceId
-		}));
+		const arr: ProcessInfo[] = Array.isArray(d)
+			? d
+			: Array.isArray((d as { data?: ProcessInfo[] }).data)
+				? (d as { data: ProcessInfo[] }).data
+				: Object.entries(d as Record<string, ProcessInfo>).map(([name, proc]) => ({
+						...proc,
+						name
+					}));
+		return arr.map((proc) => {
+			const rec = proc as ProcessInfo & { status?: string; age?: number };
+			return {
+				...rec,
+				state: rec.state ?? rec.status ?? 'Unknown',
+				namespace: Array.isArray(rec.namespace) ? rec.namespace[0] : rec.namespace,
+				uptime:
+					rec.uptime ??
+					(typeof rec.age === 'number' && rec.age > 0 ? Math.floor(rec.age / 1e9) : undefined),
+				instanceId
+			};
+		});
 	});
 
 	const instanceErrors = $derived.by(() => {

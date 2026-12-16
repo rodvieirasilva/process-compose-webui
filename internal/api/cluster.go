@@ -69,7 +69,7 @@ func (s *Server) cluster(w http.ResponseWriter, r *http.Request) {
 }
 
 func (rt *InstanceRuntime) fetchProcesses(r *http.Request) ([]map[string]any, error) {
-	if !rt.Inst.HasToken {
+	if !rt.Inst.HasAuth() {
 		return nil, errUnauthenticated(rt)
 	}
 	u := strings.TrimSuffix(rt.Inst.APIURL, "/") + "/processes"
@@ -77,7 +77,9 @@ func (rt *InstanceRuntime) fetchProcesses(r *http.Request) ([]map[string]any, er
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+	if rt.Inst.HasToken {
+		req.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+	}
 	resp, err := rt.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -92,7 +94,14 @@ func (rt *InstanceRuntime) fetchProcesses(r *http.Request) ([]map[string]any, er
 	}
 	var arr []map[string]any
 	if err := json.Unmarshal(body, &arr); err == nil {
-		return arr, nil
+		return normalizeProcesses(arr), nil
+	}
+	// process-compose v1.x wraps the array in {"data": [...]}.
+	var wrapped struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(body, &wrapped); err == nil && wrapped.Data != nil {
+		return normalizeProcesses(wrapped.Data), nil
 	}
 	// Some versions return a map keyed by name.
 	var m map[string]map[string]any
@@ -105,7 +114,24 @@ func (rt *InstanceRuntime) fetchProcesses(r *http.Request) ([]map[string]any, er
 		}
 		arr = append(arr, p)
 	}
-	return arr, nil
+	return normalizeProcesses(arr), nil
+}
+
+func normalizeProcesses(arr []map[string]any) []map[string]any {
+	for _, p := range arr {
+		if p["state"] == nil && p["status"] != nil {
+			p["state"] = p["status"]
+		}
+		if ns, ok := p["namespace"].([]any); ok && len(ns) > 0 {
+			p["namespace"] = ns[0]
+		}
+		if p["uptime"] == nil {
+			if age, ok := p["age"].(float64); ok && age > 0 {
+				p["uptime"] = int64(age / 1e9)
+			}
+		}
+	}
+	return arr
 }
 
 func errUnauthenticated(rt *InstanceRuntime) error {

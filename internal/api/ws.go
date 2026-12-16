@@ -54,7 +54,9 @@ func (rt *InstanceRuntime) bridgeWS(s *Server, w http.ResponseWriter, r *http.Re
 	}
 	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
 	hdr := http.Header{}
-	hdr.Set("X-PC-Token-Key", rt.Inst.Token)
+	if rt.Inst.HasToken {
+		hdr.Set("X-PC-Token-Key", rt.Inst.Token)
+	}
 	up, _, err := dialer.DialContext(r.Context(), upURL, hdr)
 	if err != nil {
 		_ = down.WriteMessage(websocket.CloseMessage,
@@ -136,7 +138,9 @@ func (rt *InstanceRuntime) subscribeOnce(ctx context.Context) error {
 	}
 	dialer := websocket.Dialer{HandshakeTimeout: 10 * time.Second}
 	hdr := http.Header{}
-	hdr.Set("X-PC-Token-Key", rt.Inst.Token)
+	if rt.Inst.HasToken {
+		hdr.Set("X-PC-Token-Key", rt.Inst.Token)
+	}
 	conn, _, err := dialer.DialContext(ctx, upURL, hdr)
 	if err != nil {
 		return err

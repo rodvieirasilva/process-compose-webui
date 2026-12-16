@@ -109,7 +109,7 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	ready := len(s.order) == 0
 	for _, id := range s.order {
 		rt := s.instances[id]
-		if !rt.Inst.HasToken {
+		if !rt.Inst.HasAuth() {
 			continue
 		}
 		if _, err := rt.fetchJSON(r.Context(), "/live"); err == nil {

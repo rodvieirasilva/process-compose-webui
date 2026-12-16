@@ -53,7 +53,7 @@ func upstreamURL(base, tmpl string, r *http.Request) string {
 
 func (rt *InstanceRuntime) proxy(method, tmpl string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !rt.Inst.HasToken {
+		if !rt.Inst.HasAuth() {
 			writeProblem(w, http.StatusUnauthorized, "unauthenticated",
 				"Instance has no token", "Set "+rt.Inst.TokenEnv+" and restart.")
 			return
@@ -67,7 +67,9 @@ func (rt *InstanceRuntime) proxy(method, tmpl string) http.HandlerFunc {
 			writeProblem(w, http.StatusBadGateway, "upstream_error", "Bad upstream request", err.Error())
 			return
 		}
-		up.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+		if rt.Inst.HasToken {
+			up.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+		}
 		if ct := r.Header.Get("Content-Type"); ct != "" {
 			up.Header.Set("Content-Type", ct)
 		}
@@ -97,7 +99,9 @@ func (rt *InstanceRuntime) fetchJSON(ctx context.Context, path string) (map[stri
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+	if rt.Inst.HasToken {
+		req.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+	}
 	resp, err := rt.client.Do(req)
 	if err != nil {
 		return nil, err
