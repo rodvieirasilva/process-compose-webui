@@ -118,6 +118,8 @@ mise run release   # goreleaser dry-run (no publish)
 
 Releases: see [RELEASE.md](RELEASE.md). Changelog: [CHANGELOG.md](CHANGELOG.md).
 
+Windows: `deploy/windows/install-process-compose-service.ps1` installs process-compose as an auto-starting service (WinSW wrapper, no console window, restart on exit). Run it elevated with `-ProcessComposeExe` and `-ConfigFile`.
+
 ## Checklist deviations (ai-utils engineering-guides)
 
 - **API coverage 78.1%** (goal ≥80%): `internal/config` 82.8%, `internal/history` 80.2%, `internal/logging` 84.4%, `internal/version` 100%, total 79.3%. The uncovered `internal/api` lines are upstream-error paths in the proxy/WS bridge; tracked as issue #1.

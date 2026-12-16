@@ -1,30 +1,38 @@
-# process-compose-webui v0.1.0 — process-compose.yaml snippet (Moto G8 Power)
+# process-compose-webui - process-compose snippet
 #
-# Add this block to /opt/homelab/process-compose.yaml, REPLACING the old
-# v0 block that ran `python3 -m http.server 18081`. The rest of the stack
-# (adguard, telegram-bot, whatsapp-mcp) is unchanged; keep the two bot
-# blocks commented out until Phase 2/3 — the UI works with only
-# adguard + process-compose-webui.
+# Add this block to your process-compose.yaml (process-compose manages the
+# webui next to the rest of your stack). The binary is a single static file;
+# it listens on 127.0.0.1:18081 and reads its instances from config.yaml.
 #
-# The binary is started with the same PC_API_TOKEN process-compose uses.
-# It listens only on 127.0.0.1:18081; reach it via Tailscale.
+# Build the binary for the target (e.g. linux/arm64) with `mise run build`,
+# copy it next to config.yaml, and set any tokens via token_env (never here).
 
 processes:
   process-compose-webui:
-    # Go binary (single static file, linux/arm64), built with `mise run build`
-    # and copied to /opt/homelab/process-compose-webui/process-compose-webui.
-    command: /opt/homelab/process-compose-webui/process-compose-webui --config /opt/homelab/process-compose-webui/config.yaml
-    working_dir: /opt/homelab/process-compose-webui
-    environment:
-      # Same token as process-compose (min 20 chars). The UI never sees it:
-      # the Go BFF sends it as X-PC-Token-Key, server-side only.
-      - "PC_API_TOKEN=${PC_API_TOKEN}"
-      - "PC_API_URL=http://127.0.0.1:18080/api/v1"
-      - "PC_WEBUI_ADDR=127.0.0.1:18081"
-      # History file lives next to the binary.
-      - "PC_HISTORY_PATH=/opt/homelab/process-compose-webui/history.jsonl"
-    depends_on:
-      adguard:
-        condition: process_started
-    restart: always
-    log_location: /opt/homelab/process-compose-webui.log
+    command: /data/adb/process-compose-webui/process-compose-webui --config /data/adb/process-compose-webui/config.yaml
+    working_dir: /data/adb/process-compose-webui
+    # Readiness: not ready while the BFF cannot answer (DB/upstream startup).
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 18081
+        path: /healthz
+      initial_delay_seconds: 1
+      period_seconds: 2
+      timeout_seconds: 2
+      failure_threshold: 15
+    # Liveness: a hung BFF stops answering, so process-compose restarts it
+    # instead of leaving a "Running" process that serves nothing.
+    liveness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 18081
+        path: /healthz
+      initial_delay_seconds: 10
+      period_seconds: 10
+      timeout_seconds: 3
+      failure_threshold: 6
+    availability:
+      restart: always
+      backoff_seconds: 3
+    log_location: /data/adb/process-compose-webui/logs/webui.log
