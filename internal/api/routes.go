@@ -3,8 +3,10 @@ package api
 import (
 	_ "embed"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"time"
 
 	"github.com/rodvieirasilva/process-compose-webui/internal/mcp"
@@ -111,7 +113,32 @@ func (s *Server) routes(fs http.FileSystem) {
 	record("GET /api/logs/ws", "WebSocket bridge to default instance logs", noInstances(), wsRoute())
 	m.HandleFunc("/api/logs/ws", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.logsWS(s) }))
 
-	m.Handle("/", http.FileServer(fs))
+	m.Handle("/", spaHandler(fs))
+}
+
+// spaHandler serves the embedded frontend and falls back to index.html for
+// client routes (/graph, …), so deep links and shared URLs survive a reload.
+func spaHandler(fs http.FileSystem) http.Handler {
+	files := http.FileServer(fs)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			files.ServeHTTP(w, r)
+			return
+		}
+		if f, err := fs.Open(path.Clean(r.URL.Path)); err == nil {
+			_ = f.Close()
+			files.ServeHTTP(w, r)
+			return
+		}
+		index, err := fs.Open("index.html")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer index.Close()
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.Copy(w, index)
+	})
 }
 
 func (s *Server) instanceHandler(build func(*InstanceRuntime) http.HandlerFunc) http.HandlerFunc {

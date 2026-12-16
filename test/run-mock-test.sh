@@ -74,6 +74,7 @@ check_contains "graph" "http://127.0.0.1:18081/api/instances/moto/graph" "telegr
 check_contains "project" "http://127.0.0.1:18081/api/instances/moto/project" "homelab"
 check_contains "logs" "http://127.0.0.1:18081/api/instances/moto/process/adguard/logs?endOffset=0&limit=100" "AdGuard Home started"
 check_contains "frontend served" "http://127.0.0.1:18081/" "process-compose-webui"
+check_contains "spa deep link (reload-safe)" "http://127.0.0.1:18081/graph" "process-compose-webui"
 check_contains "unknown instance is 404 problem" "http://127.0.0.1:18081/api/instances/nope/processes" "instance_not_found"
 check_contains "api version alias" "http://127.0.0.1:18081/api/version" '"version"'
 check_contains "metrics counters" "http://127.0.0.1:18081/metrics" "requests_by_route"
