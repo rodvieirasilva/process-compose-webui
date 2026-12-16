@@ -15,8 +15,8 @@
 		processes: ProcessInfo[];
 		filter: 'all' | 'Running' | 'Stopped' | 'Failed';
 		search: string;
-		onOpen: (name: string) => void;
-		onStopRequest: (name: string) => void;
+		onOpen: (name: string, instanceId?: string) => void;
+		onStopRequest: (name: string, instanceId?: string) => void;
 	} = $props();
 
 	const action = processActionMutation();
@@ -88,7 +88,7 @@
 							{@const crashed = p.state === 'Failed' || p.state === 'Error'}
 							<tr
 								class="cursor-pointer border-b border-border last:border-0 hover:bg-muted/50"
-								onclick={() => onOpen(p.name)}
+								onclick={() => onOpen(p.name, p.instanceId)}
 							>
 								<td class="px-4 py-2.5">
 									<div class="font-mono font-medium">{p.name}</div>
@@ -139,7 +139,7 @@
 											title="Stop"
 											onclick={(e) => {
 												e.stopPropagation();
-												onStopRequest(p.name);
+												onStopRequest(p.name, p.instanceId);
 											}}
 										>
 											<Square class="h-4 w-4" />

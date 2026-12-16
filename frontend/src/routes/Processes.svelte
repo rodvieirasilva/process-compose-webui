@@ -141,8 +141,7 @@
 		processes={list}
 		{filter}
 		{search}
-		onOpen={(n) => onOpen(n, (list.find((x) => x.name === n)?.instanceId as string) ?? instanceId)}
-		onStopRequest={(n) =>
-			onStopRequest(n, (list.find((x) => x.name === n)?.instanceId as string) ?? instanceId)}
+		onOpen={(n, iid) => onOpen(n, iid ?? instanceId)}
+		onStopRequest={(n, iid) => onStopRequest(n, iid ?? instanceId)}
 	/>
 {/if}

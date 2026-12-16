@@ -29,6 +29,9 @@ export interface ProcessInfo {
 	// Last error / stderr tail, when the process crashed.
 	error?: string;
 	stderr_tail?: string;
+	// Set by the UI when listing processes across instances.
+	instanceId?: string;
+	instanceLabel?: string;
 	[key: string]: unknown;
 }
 

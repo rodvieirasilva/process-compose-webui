@@ -320,7 +320,11 @@
 </div>
 
 {#if drawerName}
-	<ProcessDrawer name={drawerName} onClose={() => (drawerName = null)} />
+	<ProcessDrawer
+		name={drawerName}
+		instanceId={drawerInstance}
+		onClose={() => (drawerName = null)}
+	/>
 {/if}
 
 <ConfirmDialog

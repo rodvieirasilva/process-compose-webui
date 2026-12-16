@@ -128,6 +128,37 @@ func TestClusterOneDeadInstanceDoesNotBreakOthers(t *testing.T) {
 	}
 }
 
+func TestClusterHungInstanceTimesOut(t *testing.T) {
+	old := clusterInstanceTimeout
+	clusterInstanceTimeout = 150 * time.Millisecond
+	t.Cleanup(func() { clusterInstanceTimeout = old })
+
+	hung := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done() // accept the request, never answer
+	}))
+	defer hung.Close()
+	up1 := mockUpstream(t, "moto")
+	defer up1.Close()
+
+	srv := testServer(t, []config.Instance{
+		{ID: "moto", Name: "moto", Label: "Moto", APIURL: up1.URL + "/api/v1", Enabled: true},
+		{ID: "hung", Name: "hung", Label: "Hung", APIURL: hung.URL + "/api/v1", Enabled: true},
+	})
+	start := time.Now()
+	rec := get(t, srv, "/api/cluster")
+	if elapsed := time.Since(start); elapsed > 2*time.Second {
+		t.Fatalf("cluster blocked for %s on a hung instance", elapsed)
+	}
+	var cl Cluster
+	_ = json.Unmarshal(rec.Body.Bytes(), &cl)
+	if cl.Total != 2 || !cl.Instances[0].Reachable {
+		t.Fatalf("healthy instance lost: %+v", cl)
+	}
+	if cl.Instances[1].Reachable || !strings.Contains(cl.Instances[1].Error, "timed out") {
+		t.Fatalf("hung instance should time out: %+v", cl.Instances[1])
+	}
+}
+
 func TestInstancesListHidesTokens(t *testing.T) {
 	up1 := mockUpstream(t, "moto")
 	defer up1.Close()

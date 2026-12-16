@@ -87,6 +87,16 @@ test('graph view renders and navigates back', async ({ page }) => {
 	await expect(page.getByText('adguard', { exact: true }).first()).toBeVisible();
 });
 
+test('drawer for a process on another instance queries that instance', async ({ page }) => {
+	await page.goto('/?instance=all');
+	await page.getByText('pc2-telegram-bot', { exact: true }).first().click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toBeVisible();
+	// Logs come from pc2, not the default instance: no "process doesn't exist" toast.
+	await expect(dialog.getByText(/AdGuard Home started/)).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test.describe('mobile viewport', () => {
 	test.use({ viewport: { width: 390, height: 844 } });
 

@@ -1,11 +1,20 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
+	"sync"
+	"time"
 )
+
+// clusterInstanceTimeout bounds one instance's contribution to /api/cluster:
+// a hung upstream (TCP accepted, no response) must not block the whole view.
+// Overridden in tests.
+var clusterInstanceTimeout = 5 * time.Second
 
 // ClusterInstance is one instance's summary in /api/cluster.
 type ClusterInstance struct {
@@ -31,39 +40,53 @@ type Cluster struct {
 }
 
 // cluster aggregates all instances in one call so the frontend does not
-// do N+1 waterfalls. One dead instance never breaks the others.
+// do N+1 waterfalls. One dead or hung instance never breaks the others.
 func (s *Server) cluster(w http.ResponseWriter, r *http.Request) {
-	out := Cluster{Instances: []ClusterInstance{}}
-	for _, id := range s.order {
-		rt := s.instances[id]
-		ci := ClusterInstance{
-			ID: id, Name: rt.Inst.Name, Label: rt.Inst.Label, Color: rt.Inst.Color,
-			Processes: []map[string]any{},
-		}
-		procs, err := rt.fetchProcesses(r)
-		if err != nil {
-			ci.Error = err.Error()
-			out.Instances = append(out.Instances, ci)
-			continue
-		}
-		ci.Reachable = true
-		for _, p := range procs {
-			ci.Processes = append(ci.Processes, p)
-			state, _ := p["state"].(string)
-			switch strings.ToLower(state) {
-			case "running":
-				ci.Running++
-			case "failed", "error":
-				ci.Failed++
-			default:
-				ci.Stopped++
+	out := Cluster{Instances: make([]ClusterInstance, len(s.order))}
+	var wg sync.WaitGroup
+	for i, id := range s.order {
+		wg.Add(1)
+		go func(i int, id string) {
+			defer wg.Done()
+			rt := s.instances[id]
+			ci := ClusterInstance{
+				ID: id, Name: rt.Inst.Name, Label: rt.Inst.Label, Color: rt.Inst.Color,
+				Processes: []map[string]any{},
 			}
-		}
+			ctx, cancel := context.WithTimeout(r.Context(), clusterInstanceTimeout)
+			defer cancel()
+			procs, err := rt.fetchProcesses(r.WithContext(ctx))
+			if err != nil {
+				if errors.Is(err, context.DeadlineExceeded) {
+					ci.Error = "timed out after " + clusterInstanceTimeout.String()
+				} else {
+					ci.Error = err.Error()
+				}
+				out.Instances[i] = ci
+				return
+			}
+			ci.Reachable = true
+			for _, p := range procs {
+				ci.Processes = append(ci.Processes, p)
+				state, _ := p["state"].(string)
+				switch strings.ToLower(state) {
+				case "running":
+					ci.Running++
+				case "failed", "error":
+					ci.Failed++
+				default:
+					ci.Stopped++
+				}
+			}
+			out.Instances[i] = ci
+		}(i, id)
+	}
+	wg.Wait()
+	for _, ci := range out.Instances {
 		out.Running += ci.Running
 		out.Stopped += ci.Stopped
 		out.Failed += ci.Failed
-		out.Total += len(procs)
-		out.Instances = append(out.Instances, ci)
+		out.Total += len(ci.Processes)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
