@@ -5,10 +5,25 @@
 // Outputs: frontend/public/favicon.svg + logo.svg (byte-identical copies of
 // docs/media/logo.svg), favicon PNG set + favicon.ico + og.png in
 // frontend/public/, docs/media/og.png, assets/icon.png (512x512).
-import sharp from 'sharp';
+import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// sharp is not a repo dependency: `mise run media` installs it in a temp dir
+// and points SHARP_MODULE at it.
+const require = createRequire(import.meta.url);
+function loadSharp() {
+  for (const p of [process.env.SHARP_MODULE, 'sharp']) {
+    if (!p) continue;
+    try {
+      return require(p);
+    } catch {}
+  }
+  console.error('sharp not found - run: mise run media');
+  process.exit(1);
+}
+const sharp = loadSharp();
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const logo = readFileSync(join(repo, 'docs/media/logo.svg'));
@@ -23,6 +38,7 @@ async function png(size, out) {
   console.log('wrote', out);
 }
 await png(32, join(pub, 'favicon-32x32.png'));
+await png(64, join(pub, 'favicon.png'));
 await png(180, join(pub, 'apple-touch-icon.png'));
 await png(192, join(pub, 'favicon-192x192.png'));
 await png(512, join(pub, 'favicon-512x512.png'));

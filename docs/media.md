@@ -31,14 +31,15 @@ The logo is used everywhere:
 
 ## Regenerating the logo assets
 
-No SVG renderer is installed on the dev VM and sharp is **not** a repo
-dependency — generation is a one-off, run from the repo root:
+Edit `docs/media/logo.svg` only, then run:
 
 ```sh
-mkdir -p /tmp/logo-tools && cd /tmp/logo-tools
-npm init -y >/dev/null && npm install sharp
-node docs/media/generate-assets.mjs   # run from the repo root
+mise run media
 ```
+
+The task installs `sharp` in a temp dir (it is **not** a repo dependency) and
+runs `docs/media/generate-assets.mjs`, which rewrites the two SVG copies, the
+favicon PNG set, `favicon.ico`, `og.png` (frontend + docs) and `assets/icon.png`.
 
 `docs/media/generate-assets.mjs` renders every PNG from `docs/media/logo.svg`
 with sharp, builds the 1200×630 OG image (dark `#09090b` background, logo +

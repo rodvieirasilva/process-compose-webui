@@ -5,6 +5,12 @@ server:
   addr: "127.0.0.1:18081"
   log_level: "info" # silent|error|warn|info|debug|trace
 
+ui:
+  title: "process-compose-webui" # header + browser tab title
+  footer_note: ""               # extra text in the footer (optional)
+  highlight_process: ""         # process shown in the 4th summary card (optional)
+  highlight_label: ""           # card label (defaults to "<process> uptime")
+
 instances:
   - id: moto
     name: moto

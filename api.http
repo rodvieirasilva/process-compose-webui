@@ -13,6 +13,9 @@ GET http://127.0.0.1:18081/version
 ### Version (API)
 GET http://127.0.0.1:18081/api/version
 
+### UI config (title, footer note, highlight card)
+GET http://127.0.0.1:18081/api/ui
+
 ### Metrics
 GET http://127.0.0.1:18081/metrics
 

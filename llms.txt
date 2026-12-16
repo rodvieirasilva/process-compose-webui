@@ -12,11 +12,12 @@
 
 ## Endpoints
 
-- Ops: GET /healthz, GET /readyz, GET /version, GET /metrics, GET /openapi.yaml, GET /llms.txt
+- Ops: GET /healthz, GET /readyz, GET /version, GET /metrics, GET /openapi.yaml, GET /llms.txt, GET /api/ui
+- MCP: POST /mcp (Streamable HTTP JSON-RPC); stdio via `process-compose-webui mcp`
 - Cluster: GET /api/instances, GET /api/cluster
 - Per instance: GET /api/instances/{id}/processes, GET /api/instances/{id}/process/{name},
   GET /api/instances/{id}/process/{name}/logs, DELETE .../logs,
-  POST .../start, POST .../restart, PATCH .../stop,
+  POST .../start, POST .../restart, PATCH .../stop, PATCH .../scale/{scale},
   GET /api/instances/{id}/graph, GET /api/instances/{id}/project,
   GET /api/instances/{id}/history,
   WS /api/instances/{id}/states/ws, WS /api/instances/{id}/logs/ws?name=X
@@ -26,6 +27,7 @@
 ## Config
 
 `config.yaml` (see `config.example.yaml`): server.addr, server.log_level,
+ui.{title,footer_note,highlight_process,highlight_label},
 instances[].{id,name,label,color,api_url,token_env,history_path,enabled,tags},
 defaults.{refresh_ms,log_limit}. Tokens are never in config — only the env-var
 name (e.g. PC_API_TOKEN_MOTO). Precedence: flags > env > config file > defaults.

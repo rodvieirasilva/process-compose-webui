@@ -1,7 +1,15 @@
 // All server state goes through TanStack Query. The frontend never sees
 // the process-compose token — every call goes to the Go BFF on same origin.
 import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
-import type { Cluster, Graph, HistoryEntry, Instance, ProcessInfo, VersionInfo } from './types';
+import type {
+	Cluster,
+	Graph,
+	HistoryEntry,
+	Instance,
+	ProcessInfo,
+	UIConfig,
+	VersionInfo
+} from './types';
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
 	const res = await fetch(path, init);
@@ -17,6 +25,7 @@ export const keys = {
 	instances: ['instances'] as const,
 	cluster: ['cluster'] as const,
 	version: ['version'] as const,
+	ui: ['ui'] as const,
 	processes: (instanceId = 'default') => ['processes', instanceId] as const,
 	process: (name: string, instanceId = 'default') => ['process', instanceId, name] as const,
 	logs: (name: string, instanceId = 'default') => ['logs', instanceId, name] as const,
@@ -46,6 +55,14 @@ export function versionQuery() {
 	return createQuery({
 		queryKey: keys.version,
 		queryFn: () => req<VersionInfo>('/api/version'),
+		staleTime: 60000
+	});
+}
+
+export function uiQuery() {
+	return createQuery({
+		queryKey: keys.ui,
+		queryFn: () => req<UIConfig>('/api/ui'),
 		staleTime: 60000
 	});
 }

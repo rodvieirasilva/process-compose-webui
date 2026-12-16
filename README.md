@@ -2,6 +2,10 @@
   <img src="docs/media/logo.svg" width="112" alt="process-compose-webui logo" />
 </p>
 
+<p align="center">
+  <img src="assets/icon.png" width="96" alt="process-compose-webui logo" />
+</p>
+
 # process-compose-webui
 
 Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a Go BFF + Svelte 5 + TanStack Query dashboard that aggregates **multiple independent process-compose instances** (a homelab "cluster"), configured as code.
@@ -14,7 +18,8 @@ Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a
 ## Features
 
 - **Multi-instance cluster** — instance switcher (All instances + each instance, with label/color), aggregate overview cards, per-instance drawer/graph/history, per-instance connection errors shown inline (one dead instance never breaks the others), instance id in the URL (`?instance=moto`) so views are shareable.
-- **Config as code** — `config.yaml` (see `config.example.yaml`) + env overrides + CLI flags, precedence flags > env > config file > defaults. Tokens are never in config — only the env-var name (`token_env`).
+- **Config as code** — `config.yaml` (see `config.example.yaml`) + env overrides + CLI flags, precedence flags > env > config file > defaults. Tokens are never in config — only the env-var name (`token_env`), or `no_auth: true` for unauthenticated LAN instances. UI title, footer note, and highlight card are configurable under `ui:`.
+- **MCP Aggregator & WebMCP** — built-in MCP server over Streamable HTTP (`POST /mcp`) and `stdio` (`process-compose-webui mcp`) exposing all 13 `process-compose` control tools + `cluster_status` + `process_history`, so individual hosts do not need to run `mcp_server`. Also ships [SKILL.md](SKILL.md) and browser WebMCP (`navigator.modelContext`).
 - **Live updates** — WebSocket bridges to each instance's `/process/states/ws` and `/process/logs/ws`; polling fallback every 2s if the WS is down.
 - **History** — process-compose has no history endpoint, so the BFF records state transitions per instance to `history-<id>.jsonl` (200/process) and serves them at `/api/instances/{id}/history`.
 - **Oxmgr-style layout, Arcane-style look** — process table grouped by namespace, right drawer with Logs / Details / History tabs, alerts bell, dark-first glass UI, mobile-first. See [Design & visual inspiration](#design--visual-inspiration).
@@ -87,6 +92,8 @@ browser ──► process-compose-webui (Go BFF, 127.0.0.1:18081, embeds Svelte 
 The OpenAPI spec is generated from the route table in `internal/api/routes.go` and served at `GET /openapi.yaml` on a running instance. Try the endpoints from [api.http](api.http). Legacy single-instance routes (`/api/processes`, `/api/process/{name}`, …) still work and default to the first configured instance.
 
 ## Screenshots
+
+![process-compose-webui demo](docs/media/demo.gif)
 
 | Processes (all instances) | Process drawer |
 | --- | --- |

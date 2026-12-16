@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { instanceProcessesQuery, clusterQuery, formatUptime } from '../lib/api';
+	import { instanceProcessesQuery, clusterQuery, uiQuery, formatUptime } from '../lib/api';
 	import type { ProcessInfo } from '../lib/types';
 	import ProcessTable from '../lib/components/ProcessTable.svelte';
 
@@ -16,6 +16,7 @@
 	} = $props();
 
 	const cluster = clusterQuery();
+	const ui = uiQuery();
 	const single = $derived(instanceProcessesQuery(instanceId === 'all' ? '' : instanceId));
 	const processes = $derived(instanceId === 'all' ? cluster : single);
 
@@ -68,7 +69,13 @@
 		stopped: list.filter((p) => p.state === 'Stopped' || p.state === 'Completed').length,
 		failed: list.filter((p) => p.state === 'Failed' || p.state === 'Error').length
 	});
-	const adguard = $derived(list.find((p) => p.name === 'adguard'));
+	const highlightName = $derived($ui.data?.highlight_process || '');
+	const highlightProc = $derived(
+		highlightName ? list.find((p) => p.name === highlightName) : undefined
+	);
+	const highlightLabel = $derived(
+		highlightName ? $ui.data?.highlight_label || `${highlightName} uptime` : 'Total'
+	);
 </script>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -91,8 +98,10 @@
 		</div>
 	</div>
 	<div class="card p-4">
-		<div class="text-xs text-muted-foreground">AdGuard uptime</div>
-		<div class="mt-1 text-2xl font-semibold">{formatUptime(adguard?.uptime)}</div>
+		<div class="text-xs text-muted-foreground">{highlightLabel}</div>
+		<div class="mt-1 text-2xl font-semibold">
+			{highlightName ? formatUptime(highlightProc?.uptime) : list.length}
+		</div>
 	</div>
 </div>
 

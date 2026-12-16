@@ -20,6 +20,12 @@ server:
   addr: "127.0.0.1:18081"   # listen address; keep 127.0.0.1, reach via Tailscale
   log_level: "info"          # silent|error|warn|info|debug|trace
 
+ui:                          # branding; all optional
+  title: "process-compose-webui"  # header + browser tab title (default)
+  footer_note: ""           # extra text appended to the footer
+  highlight_process: ""     # process name for the 4th summary card
+  highlight_label: ""       # card label (defaults to "<process> uptime")
+
 instances:                   # at least one; ids must be unique
   - id: moto                 # stable id; used in URLs (?instance=moto) and history-<id>.jsonl
     name: moto               # display name (defaults to id)
@@ -50,6 +56,8 @@ defaults:
 | `PC_WEBUI_ADDR` | Overrides `server.addr` |
 | `PC_LOG_LEVEL` | Overrides `server.log_level` |
 | `PC_API_URL` | Overrides the first instance's `api_url` |
+| `PC_UI_TITLE` | Overrides `ui.title` |
+| `PC_UI_FOOTER_NOTE` | Overrides `ui.footer_note` |
 | `PC_WEBUI_CONFIG` | Config file path |
 
 ## Validation

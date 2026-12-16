@@ -93,7 +93,7 @@ if [ -n "$CHROME_BIN" ]; then
   if timeout 30 "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu \
       --virtual-time-budget=5000 --dump-dom "http://127.0.0.1:18081/?instance=all" \
       > /tmp/pc-test/dom.html 2>/dev/null &&
-    grep -qF "Moto Homelab" /tmp/pc-test/dom.html &&
+    grep -qF "process-compose-webui" /tmp/pc-test/dom.html &&
     grep -qF "adguard" /tmp/pc-test/dom.html &&
     ! grep -qF "QueryClient was not found" /tmp/pc-test/dom.html; then
     echo "PASS: app renders in a browser"

@@ -26,7 +26,7 @@ test.afterEach(async () => {
 
 test('processes view renders data from both instances', async ({ page }) => {
 	await page.goto('/?instance=all');
-	await expect(page.getByRole('heading', { name: 'Moto Homelab' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'process-compose-webui' })).toBeVisible();
 	await expect(page.getByText('adguard', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('pc2-adguard', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText(/\d+ running · \d+ stopped · \d+ failed/)).toBeVisible();
@@ -102,7 +102,7 @@ test.describe('mobile viewport', () => {
 
 	test('processes view renders at phone width', async ({ page }) => {
 		await page.goto('/?instance=all');
-		await expect(page.getByRole('heading', { name: 'Moto Homelab' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'process-compose-webui' })).toBeVisible();
 		await expect(page.getByText('adguard', { exact: true }).first()).toBeVisible();
 	});
 });

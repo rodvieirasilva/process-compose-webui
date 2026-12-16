@@ -101,3 +101,10 @@ export interface VersionInfo {
 	built_at_utc: string;
 	release_url: string;
 }
+
+export interface UIConfig {
+	title: string;
+	footer_note?: string;
+	highlight_process?: string;
+	highlight_label?: string;
+}

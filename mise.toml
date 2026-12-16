@@ -80,8 +80,16 @@ description = "Scan git history and workspace for leaked credentials with gitlea
 run = "gitleaks git --no-banner --redact"
 
 [tasks.media]
-description = "Screenshots/GIFs — not automated yet; see docs/media.md"
-run = "echo 'media: no automated screenshot tooling yet (see docs/media.md); add Playwright captures before 0.2.0'"
+description = "Regenerate logo-derived assets (favicon/OG/icon PNGs) from docs/media/logo.svg"
+run = '''
+set -eu
+TOOLS="${TMPDIR:-/tmp}/pcw-logo-tools"
+mkdir -p "$TOOLS"
+if [ ! -d "$TOOLS/node_modules/sharp" ]; then
+  (cd "$TOOLS" && npm init -y >/dev/null && npm install --silent sharp)
+fi
+SHARP_MODULE="$TOOLS/node_modules/sharp" node docs/media/generate-assets.mjs
+'''
 
 [tasks.check]
 description = "Run all pre-commit/CI checks in one command"

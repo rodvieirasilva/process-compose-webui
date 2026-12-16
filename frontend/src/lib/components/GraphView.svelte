@@ -43,10 +43,6 @@
 				if (deps) for (const dep of Object.keys(deps)) list.push({ from: dep, to: name });
 			}
 		}
-		// Fallback for the known Moto stack when the API returns no edges.
-		if (!list.length && nodes.length > 1 && nodes.some((n) => n.name === 'adguard')) {
-			for (const n of nodes) if (n.name !== 'adguard') list.push({ from: 'adguard', to: n.name });
-		}
 		return list;
 	});
 
@@ -138,8 +134,7 @@
 			{/each}
 		</svg>
 		<p class="mt-2 text-xs text-muted-foreground">
-			Click a node to open its details. Edges show depends_on (adguard → telegram-bot, whatsapp-mcp,
-			process-compose-webui).
+			Click a node to open its details. Edges show depends_on relationships.
 		</p>
 	{/if}
 </div>

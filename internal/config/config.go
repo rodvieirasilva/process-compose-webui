@@ -23,6 +23,14 @@ type Server struct {
 	LogLevel string `yaml:"log_level"`
 }
 
+// UI config for branding and dashboard customization.
+type UI struct {
+	Title            string `yaml:"title" json:"title"`
+	FooterNote       string `yaml:"footer_note" json:"footer_note,omitempty"`
+	HighlightProcess string `yaml:"highlight_process" json:"highlight_process,omitempty"`
+	HighlightLabel   string `yaml:"highlight_label" json:"highlight_label,omitempty"`
+}
+
 // Instance is one independent process-compose API to aggregate.
 type Instance struct {
 	ID          string   `yaml:"id"`
@@ -56,6 +64,7 @@ type Defaults struct {
 // Config is the whole file.
 type Config struct {
 	Server    Server     `yaml:"server"`
+	UI        UI         `yaml:"ui"`
 	Instances []Instance `yaml:"instances"`
 	Defaults  Defaults   `yaml:"defaults"`
 }
@@ -64,6 +73,7 @@ type Config struct {
 func Default() Config {
 	return Config{
 		Server: Server{Addr: "127.0.0.1:18081", LogLevel: "info"},
+		UI:     UI{Title: "process-compose-webui"},
 		Instances: []Instance{{
 			ID: "moto", Name: "moto", Label: "Moto G8", Color: "#3fb97f",
 			APIURL: "http://127.0.0.1:18080/api/v1", TokenEnv: "PC_API_TOKEN",
@@ -113,6 +123,18 @@ func merge(base, file Config) Config {
 	if file.Server.LogLevel != "" {
 		base.Server.LogLevel = file.Server.LogLevel
 	}
+	if file.UI.Title != "" {
+		base.UI.Title = file.UI.Title
+	}
+	if file.UI.FooterNote != "" {
+		base.UI.FooterNote = file.UI.FooterNote
+	}
+	if file.UI.HighlightProcess != "" {
+		base.UI.HighlightProcess = file.UI.HighlightProcess
+	}
+	if file.UI.HighlightLabel != "" {
+		base.UI.HighlightLabel = file.UI.HighlightLabel
+	}
 	if len(file.Instances) > 0 {
 		base.Instances = file.Instances
 	}
@@ -135,6 +157,12 @@ func applyEnv(cfg Config) Config {
 	}
 	if v := os.Getenv("PC_API_URL"); v != "" && len(cfg.Instances) > 0 {
 		cfg.Instances[0].APIURL = v
+	}
+	if v := os.Getenv("PC_UI_TITLE"); v != "" {
+		cfg.UI.Title = v
+	}
+	if v := os.Getenv("PC_UI_FOOTER_NOTE"); v != "" {
+		cfg.UI.FooterNote = v
 	}
 	return cfg
 }

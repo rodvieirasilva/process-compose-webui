@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/rodvieirasilva/process-compose-webui/internal/mcp"
 )
 
 //go:embed llms.txt
@@ -32,6 +34,7 @@ func (s *Server) routes(fs http.FileSystem) {
 	route("GET /readyz", "Readiness (at least one instance answers /live)", s.readyz, withResponses(map[string]string{"503": "not ready"}))
 	route("GET /version", "Build metadata (SemVer, commit, UTC timestamp, release URL)", s.versionHandler)
 	route("GET /api/version", "Build metadata (alias of /version)", s.versionHandler)
+	route("GET /api/ui", "UI branding and dashboard configuration", s.uiHandler)
 	route("GET /metrics", "Cheap JSON counters (requests/errors by route, uptime)", s.metricsHandler)
 	route("GET /openapi.yaml", "This spec, generated from the route table", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
@@ -41,6 +44,13 @@ func (s *Server) routes(fs http.FileSystem) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		_, _ = w.Write(llmsTXT)
 	})
+	defaultInst := ""
+	if d, ok := s.Default(); ok {
+		defaultInst = d.Inst.ID
+	}
+	mcpSrv := mcp.New(s, defaultInst)
+	route("POST /mcp", "MCP Streamable HTTP JSON-RPC endpoint", mcpSrv.ServeHTTP)
+	route("GET /mcp", "MCP server metadata", mcpSrv.ServeHTTP)
 
 	// Cluster / instances
 	route("GET /api/instances", "Configured instances (no tokens)", s.listInstances)
@@ -61,6 +71,7 @@ func (s *Server) routes(fs http.FileSystem) {
 	inst("POST /api/instances/{id}/process/{name}/start", "Start a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })
 	inst("POST /api/instances/{id}/process/{name}/restart", "Restart a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })
 	inst("PATCH /api/instances/{id}/process/{name}/stop", "Stop a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })
+	inst("PATCH /api/instances/{id}/process/{name}/scale/{scale}", "Scale a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/scale/{name}/{scale}") })
 	inst("PATCH /api/instances/{id}/processes/stop", "Stop all processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })
 	inst("POST /api/instances/{id}/project/stop", "Stop the project of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })
 	inst("POST /api/instances/{id}/namespace/{name}/start", "Start a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/start/{name}") })
@@ -145,6 +156,10 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) versionHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.Version())
+}
+
+func (s *Server) uiHandler(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.cfg.UI)
 }
 
 func (s *Server) metricsHandler(w http.ResponseWriter, r *http.Request) {

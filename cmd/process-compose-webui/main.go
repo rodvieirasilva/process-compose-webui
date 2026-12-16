@@ -29,6 +29,7 @@ import (
 	"github.com/rodvieirasilva/process-compose-webui/internal/api"
 	"github.com/rodvieirasilva/process-compose-webui/internal/config"
 	"github.com/rodvieirasilva/process-compose-webui/internal/logging"
+	"github.com/rodvieirasilva/process-compose-webui/internal/mcp"
 	"github.com/rodvieirasilva/process-compose-webui/internal/version"
 )
 
@@ -39,6 +40,7 @@ const helpText = `process-compose-webui — web UI for process-compose (multi-in
 
 Usage:
   process-compose-webui [--config FILE] [--addr ADDR] [--log-level LEVEL]
+  process-compose-webui mcp [--config FILE]
   process-compose-webui config validate [--config FILE] [--dry-run]
   process-compose-webui --version [--json]
   process-compose-webui --help | -h
@@ -68,6 +70,9 @@ func main() {
 func run(args []string) int {
 	if len(args) > 0 && args[0] == "config" {
 		return runConfig(args[1:])
+	}
+	if len(args) > 0 && args[0] == "mcp" {
+		return runMCP(args[1:])
 	}
 	fset := flag.NewFlagSet("process-compose-webui", flag.ContinueOnError)
 	fset.SetOutput(os.Stderr)
@@ -214,5 +219,43 @@ func runConfig(args []string) int {
 		return 2
 	}
 	fmt.Fprintf(os.Stdout, "config ok: %d instance(s)\n", len(cfg.Instances))
+	return 0
+}
+
+func runMCP(args []string) int {
+	mset := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	mset.SetOutput(os.Stderr)
+	var cfgPath string
+	mset.StringVar(&cfgPath, "config", "", "config.yaml path")
+	if err := mset.Parse(args); err != nil {
+		return 2
+	}
+	cfg, err := loadConfig(cfgPath)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "config: %v\n", err)
+		return 2
+	}
+	// Reserve stdout strictly for JSON-RPC frames.
+	log := logging.New(logging.ParseLevel(cfg.Server.LogLevel))
+	sub, err := fs.Sub(frontend, "dist")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "embed: %v\n", err)
+		return 1
+	}
+	srv, err := api.New(cfg, log, http.FS(sub))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "server: %v\n", err)
+		return 1
+	}
+	defaultInst := ""
+	if d, ok := srv.Default(); ok {
+		defaultInst = d.Inst.ID
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := mcp.New(srv, defaultInst).ServeStdio(ctx, os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "mcp: %v\n", err)
+		return 1
+	}
 	return 0
 }

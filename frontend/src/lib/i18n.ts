@@ -1,7 +1,7 @@
 // English (en-US) copy, externalized so other locales can be added
 // without touching components (ai-utils frontend checklist: i18n-ready).
 export const strings = {
-	appTitle: 'Moto Homelab',
+	appTitle: 'process-compose-webui',
 	searchPlaceholder: 'Search…  ( / )',
 	searchLabel: 'Search processes',
 	alertsLabel: 'Alerts',
@@ -11,7 +11,7 @@ export const strings = {
 	stopAll: 'Stop all',
 	stopAllTitle: 'Stop all processes?',
 	stopAllDescription:
-		'This stops every process in the project, including AdGuard (DNS) and this UI.',
+		'This stops every process in the project, including this UI if managed by process-compose.',
 	stopAllConfirm: 'Stop all',
 	loadingProcesses: 'Loading processes…',
 	unreachable: 'Could not reach process-compose',
@@ -22,8 +22,8 @@ export const strings = {
 	stopped: 'Stopped',
 	failed: 'Failed',
 	all: 'All',
-	adguardUptime: 'AdGuard uptime',
-	footerNote: 'localhost only, via Tailscale',
+	totalProcesses: 'Total',
+	footerNote: '',
 	live: 'Live',
 	polling: 'Polling'
 } as const;

@@ -44,6 +44,9 @@ func upstreamURL(base, tmpl string, r *http.Request) string {
 	if id := r.PathValue("id"); id != "" {
 		p = strings.ReplaceAll(p, "{id}", url.PathEscape(id))
 	}
+	if scale := r.PathValue("scale"); scale != "" {
+		p = strings.ReplaceAll(p, "{scale}", url.PathEscape(scale))
+	}
 	u := strings.TrimSuffix(base, "/") + p
 	if r.URL.RawQuery != "" {
 		u += "?" + r.URL.RawQuery

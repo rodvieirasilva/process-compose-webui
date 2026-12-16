@@ -7,6 +7,7 @@
 		clusterQuery,
 		instancesQuery,
 		versionQuery,
+		uiQuery,
 		projectQuery,
 		historyQuery,
 		connectStatesWS,
@@ -18,6 +19,7 @@
 	import ProcessDrawer from './lib/components/ProcessDrawer.svelte';
 	import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
 	import Toasts, { toast } from './lib/components/Toasts.svelte';
+	import { registerWebMCP } from './lib/webmcp';
 
 	const queryClient = useQueryClient();
 
@@ -41,6 +43,12 @@
 	const cluster = clusterQuery();
 	const instances = instancesQuery();
 	const version = versionQuery();
+	const ui = uiQuery();
+	const appTitle = $derived($ui.data?.title || 'process-compose-webui');
+	const footerNote = $derived($ui.data?.footer_note || '');
+	$effect(() => {
+		document.title = appTitle;
+	});
 	const project = $derived(projectQuery(selectedInstance === 'all' ? 'default' : selectedInstance));
 	const allHistory = $derived(
 		historyQuery(undefined, 100, selectedInstance === 'all' ? 'default' : selectedInstance)
@@ -74,9 +82,9 @@
 
 	const projectName = $derived.by(() => {
 		const d = $project.data;
-		if (!d) return 'homelab';
+		if (!d) return 'default';
 		const n = d.name ?? d.project_name ?? d.project;
-		return typeof n === 'string' ? n : 'homelab';
+		return typeof n === 'string' && n ? n : 'default';
 	});
 
 	function navigate(v: 'processes' | 'graph') {
@@ -90,6 +98,7 @@
 	}
 
 	onMount(() => {
+		registerWebMCP();
 		if (location.pathname === '/graph') view = 'graph';
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === '/' && document.activeElement?.tagName !== 'INPUT') {
@@ -152,7 +161,7 @@
 	>
 		<div class="flex flex-wrap items-center gap-2">
 			<img src="/favicon.svg" alt="process-compose-webui logo" class="h-7 w-7 rounded-lg" />
-			<h1 class="text-base font-bold tracking-tight">Moto Homelab</h1>
+			<h1 class="text-base font-bold tracking-tight">{appTitle}</h1>
 			<span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
 				{projectName}
 			</span>
@@ -316,7 +325,7 @@
 		{:else}
 			process-compose-webui
 		{/if}
-		· process-compose {$project.data ? 'connected' : '—'} · localhost only, via Tailscale
+		· process-compose {$project.data ? 'connected' : '—'}{footerNote ? ` · ${footerNote}` : ''}
 	</footer>
 </div>
 
@@ -331,7 +340,7 @@
 <ConfirmDialog
 	bind:open={stopAllOpen}
 	title="Stop all processes?"
-	description="This stops every process in the project, including AdGuard (DNS) and this UI."
+	description="This stops every process in the project, including this UI if managed by process-compose."
 	confirmLabel="Stop all"
 	onConfirm={doStopAll}
 />

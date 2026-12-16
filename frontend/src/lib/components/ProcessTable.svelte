@@ -59,7 +59,7 @@
 
 {#if grouped.length === 0}
 	<div class="card p-8 text-center text-sm text-muted-foreground">
-		No processes match. Start the stack (adguard + process-compose-webui) and check back.
+		No processes match. Start your process-compose instances and check back.
 	</div>
 {:else}
 	{#each grouped as [ns, list] (ns)}
