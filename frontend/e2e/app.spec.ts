@@ -30,6 +30,10 @@ test('processes view renders data from both instances', async ({ page }) => {
 	await expect(page.getByText('adguard', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText('pc2-adguard', { exact: true }).first()).toBeVisible();
 	await expect(page.getByText(/\d+ running · \d+ stopped · \d+ failed/)).toBeVisible();
+	// Ports come from the BFF fan-out endpoint and health from is_ready.
+	const row = page.getByText('adguard', { exact: true }).first().locator('xpath=ancestor::tr');
+	await expect(row.getByText('5353, 8080')).toBeVisible();
+	await expect(row.getByText('ready', { exact: true })).toBeVisible();
 });
 
 test('search filters the process table', async ({ page }) => {
@@ -95,6 +99,27 @@ test('drawer for a process on another instance queries that instance', async ({ 
 	// Logs come from pc2, not the default instance: no "process doesn't exist" toast.
 	await expect(dialog.getByText(/AdGuard Home started/)).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('drawer tab and log filter are shareable via the URL', async ({ page }) => {
+	await page.goto('/');
+	await page.getByText('adguard', { exact: true }).first().click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toBeVisible();
+	await dialog.getByLabel('Filter logs').fill('listening');
+	await expect(page).toHaveURL(/lf=listening/);
+	await dialog.getByRole('tab', { name: 'Details' }).click();
+	await expect(page).toHaveURL(/tab=details/);
+
+	await page.reload();
+	const restored = page.getByRole('dialog');
+	await expect(restored).toBeVisible();
+	await expect(restored.getByRole('tab', { name: 'Details' })).toHaveAttribute(
+		'data-state',
+		'active'
+	);
+	await restored.getByRole('tab', { name: /Logs/ }).click();
+	await expect(restored.getByLabel('Filter logs')).toHaveValue('listening');
 });
 
 test.describe('mobile viewport', () => {

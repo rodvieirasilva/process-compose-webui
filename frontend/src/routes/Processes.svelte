@@ -2,6 +2,7 @@
 	import { instanceProcessesQuery, clusterQuery, uiQuery, formatUptime } from '../lib/api';
 	import type { ProcessInfo } from '../lib/types';
 	import ProcessTable from '../lib/components/ProcessTable.svelte';
+	import { uiParams } from '../lib/urlState.svelte';
 
 	let {
 		search,
@@ -20,7 +21,7 @@
 	const single = $derived(instanceProcessesQuery(instanceId === 'all' ? '' : instanceId));
 	const processes = $derived(instanceId === 'all' ? cluster : single);
 
-	let filter: 'all' | 'Running' | 'Stopped' | 'Failed' = $state('all');
+	let filter: 'all' | 'Running' | 'Stopped' | 'Failed' = $derived(uiParams.state);
 
 	const list = $derived.by((): ProcessInfo[] => {
 		if (instanceId === 'all') {
@@ -116,7 +117,7 @@
 				class="rounded-lg px-3 py-1.5 text-sm {filter === v
 					? 'bg-muted font-medium text-foreground'
 					: 'text-muted-foreground'}"
-				onclick={() => (filter = v as typeof filter)}
+				onclick={() => (uiParams.state = v as typeof filter)}
 			>
 				{label}
 			</button>

@@ -18,6 +18,8 @@ instances:
     color: "#3fb97f"
     api_url: "http://127.0.0.1:18080/api/v1"
     token_env: PC_API_TOKEN_MOTO
+    # token: "…"             # optional literal token in a private config.yaml (gitignored);
+    #                        # token_env wins when its env var is set
     history_path: "history-moto.jsonl"
     enabled: true
     tags: ["homelab", "moto"]

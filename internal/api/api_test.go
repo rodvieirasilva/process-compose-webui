@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -156,6 +157,43 @@ func TestClusterHungInstanceTimesOut(t *testing.T) {
 	}
 	if cl.Instances[1].Reachable || !strings.Contains(cl.Instances[1].Error, "timed out") {
 		t.Fatalf("hung instance should time out: %+v", cl.Instances[1])
+	}
+}
+
+func TestProcessesPortsAggregatesAndCaches(t *testing.T) {
+	var calls int32
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/processes":
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"name": "adguard"}, {"name": "bot"}})
+		case strings.HasPrefix(r.URL.Path, "/api/v1/process/ports/"):
+			atomic.AddInt32(&calls, 1)
+			_ = json.NewEncoder(w).Encode(map[string]any{"ports": []int{5353, 8080}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer up.Close()
+	srv := testServer(t, []config.Instance{
+		{ID: "moto", Name: "moto", Label: "Moto", APIURL: up.URL + "/api/v1", Enabled: true},
+	})
+
+	for i := 0; i < 2; i++ {
+		rec := get(t, srv, "/api/instances/moto/processes/ports")
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
+		}
+		var ports map[string][]int
+		if err := json.Unmarshal(rec.Body.Bytes(), &ports); err != nil {
+			t.Fatal(err)
+		}
+		if len(ports) != 2 || len(ports["adguard"]) != 2 || ports["adguard"][0] != 5353 {
+			t.Fatalf("unexpected ports: %+v", ports)
+		}
+	}
+	// Second request is served from the BFF cache: still 2 upstream calls total.
+	if got := atomic.LoadInt32(&calls); got != 2 {
+		t.Fatalf("expected 2 upstream port calls (one per process, cached afterwards), got %d", got)
 	}
 }
 

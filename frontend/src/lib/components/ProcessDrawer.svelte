@@ -14,6 +14,7 @@
 	import { ansiToHtml, tryParseJson } from '../ansi';
 	import StatePill from './StatePill.svelte';
 	import { toast } from './Toasts.svelte';
+	import { uiParams } from '../urlState.svelte';
 
 	let {
 		name,
@@ -50,10 +51,17 @@
 
 	// --- logs ---
 	let lines = $state<string[]>([]);
-	let follow = $state(true);
-	let wrap = $state(false);
-	let filter = $state('');
-	let stream: 'all' | 'stdout' | 'stderr' = $state('all');
+	// Drawer controls are shareable: read from the URL, write back on change.
+	let follow = $state(uiParams.follow);
+	let wrap = $state(uiParams.wrap);
+	let filter = $state(uiParams.lf);
+	let stream: 'all' | 'stdout' | 'stderr' = $state(uiParams.stream);
+	$effect(() => {
+		uiParams.follow = follow;
+		uiParams.wrap = wrap;
+		uiParams.lf = filter;
+		uiParams.stream = stream;
+	});
 	let prettyJson: string | null = $state(null);
 	let logBox: HTMLDivElement | null = $state(null);
 	let wsConnected = $state(false);
@@ -184,7 +192,11 @@
 		</button>
 	</div>
 
-	<Tabs.Root value="logs" class="flex min-h-0 flex-1 flex-col">
+	<Tabs.Root
+		value={uiParams.tab}
+		onValueChange={(v) => (uiParams.tab = v as typeof uiParams.tab)}
+		class="flex min-h-0 flex-1 flex-col"
+	>
 		<Tabs.List class="flex gap-1 border-b border-border px-3 pt-2">
 			<Tabs.Trigger
 				value="logs"

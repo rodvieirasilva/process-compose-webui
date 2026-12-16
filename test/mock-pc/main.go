@@ -77,7 +77,7 @@ func main() {
 			out = append(out, map[string]any{
 				"name": name, "namespace": "default", "state": st,
 				"pid": 1000 + len(name), "uptime": 3600, "restarts": 0,
-				"ports": []int{53}, "health": "healthy",
+				"is_ready": "Ready", "has_ready_probe": true,
 			})
 		}
 		writeJSON(w, out)

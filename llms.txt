@@ -28,7 +28,8 @@
 
 `config.yaml` (see `config.example.yaml`): server.addr, server.log_level,
 ui.{title,footer_note,highlight_process,highlight_label},
-instances[].{id,name,label,color,api_url,token_env,history_path,enabled,tags},
+instances[].{id,name,label,color,api_url,token_env,history_path,enabled,tags}
+(token_env is preferred; a literal token in the private config.yaml is also supported),
 defaults.{refresh_ms,log_limit}. Tokens are never in config — only the env-var
 name (e.g. PC_API_TOKEN_MOTO). Precedence: flags > env > config file > defaults.
 Validate with: `process-compose-webui config validate [--config file]` (exit 0 ok, 2 invalid).

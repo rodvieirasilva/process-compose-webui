@@ -6,50 +6,71 @@
 
 	const graph = graphQuery();
 
+	type RawNode = Record<string, any>;
+	type Flat = {
+		names: string[];
+		links: { from: string; to: string }[];
+		state: Map<string, string>;
+	};
+
+	// process-compose returns nodes either as an array or as a nested map of
+	// { name: { process_status, depends_on: { dep: { ... } } } }.
+	function flatten(g: Record<string, any> | undefined): Flat {
+		const out: Flat = { names: [], links: [], state: new Map() };
+		const seen = new Set<string>();
+		const add = (name: string, node: RawNode | undefined) => {
+			const st = node?.process_status ?? node?.status;
+			if (st) out.state.set(name, String(st));
+			if (seen.has(name)) return;
+			seen.add(name);
+			out.names.push(name);
+			const deps = node?.depends_on;
+			if (deps && typeof deps === 'object') {
+				for (const [dep, info] of Object.entries(deps as Record<string, RawNode>)) {
+					out.links.push({ from: dep, to: name });
+					add(dep, info);
+				}
+			}
+		};
+		const source = Array.isArray(g?.nodes)
+			? undefined
+			: ((g?.nodes ?? g?.processes) as Record<string, RawNode> | undefined);
+		if (source && typeof source === 'object')
+			for (const [name, node] of Object.entries(source)) add(name, node);
+		return out;
+	}
+
+	const flat = $derived(flatten($graph.data as Record<string, any> | undefined));
 	const stateByName = $derived(new Map(states.map((p) => [p.name, p.state ?? 'Unknown'])));
 
 	const nodes = $derived.by(() => {
-		const g = $graph.data;
-		if (!g) return [] as { name: string; x: number; y: number; state: string }[];
-		// Normalize: nodes may be an array or a map.
-		let names: string[] = [];
-		if (Array.isArray(g.nodes)) names = g.nodes.map((n) => (typeof n === 'string' ? n : n.name));
-		else if (g.nodes && typeof g.nodes === 'object') names = Object.keys(g.nodes);
-		else if (g.processes) names = Object.keys(g.processes as Record<string, unknown>);
+		const g = $graph.data as Record<string, any> | undefined;
+		let names = flat.names;
+		if (Array.isArray(g?.nodes)) names = g.nodes.map((n) => (typeof n === 'string' ? n : n.name));
 		if (!names.length) names = states.map((p) => p.name);
 		const cols = Math.max(1, Math.ceil(Math.sqrt(names.length)));
 		return names.map((name, i) => ({
 			name,
 			x: 90 + (i % cols) * 220,
 			y: 60 + Math.floor(i / cols) * 110,
-			state: stateByName.get(name) ?? 'Unknown'
+			state: stateByName.get(name) ?? flat.state.get(name) ?? 'Unknown'
 		}));
 	});
 
 	const edges = $derived.by(() => {
-		const g = $graph.data;
-		const list: { from: string; to: string }[] = [];
-		if (g && Array.isArray(g.edges)) {
-			for (const e of g.edges) {
-				if (typeof e === 'object' && e.from && e.to)
-					list.push({ from: String(e.from), to: String(e.to) });
-			}
-		} else if (g && g.processes && typeof g.processes === 'object') {
-			// Derive from depends_on in the graph payload, if present.
-			for (const [name, proc] of Object.entries(
-				g.processes as Record<string, Record<string, unknown>>
-			)) {
-				const deps = proc.depends_on as Record<string, unknown> | undefined;
-				if (deps) for (const dep of Object.keys(deps)) list.push({ from: dep, to: name });
-			}
+		const g = $graph.data as Record<string, any> | undefined;
+		if (Array.isArray(g?.edges)) {
+			return g.edges
+				.filter((e) => typeof e === 'object' && e.from && e.to)
+				.map((e) => ({ from: String(e.from), to: String(e.to) }));
 		}
-		return list;
+		return flat.links;
 	});
 
 	const nodeByName = $derived(new Map(nodes.map((n) => [n.name, n])));
 
 	function fill(state: string): string {
-		if (state === 'Running') return 'oklch(0.6 0.15 150)';
+		if (state === 'Running' || state === 'Ready') return 'oklch(0.6 0.15 150)';
 		if (state === 'Failed' || state === 'Error') return 'oklch(0.55 0.2 25)';
 		if (state === 'Pending') return 'oklch(0.7 0.15 80)';
 		return 'oklch(0.55 0.01 260)';

@@ -32,6 +32,9 @@ export interface ProcessInfo {
 	// Set by the UI when listing processes across instances.
 	instanceId?: string;
 	instanceLabel?: string;
+	// process-compose v1.x readiness fields.
+	is_ready?: string;
+	has_ready_probe?: boolean;
 	[key: string]: unknown;
 }
 

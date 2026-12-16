@@ -33,12 +33,15 @@ type UI struct {
 
 // Instance is one independent process-compose API to aggregate.
 type Instance struct {
-	ID          string   `yaml:"id"`
-	Name        string   `yaml:"name"`
-	Label       string   `yaml:"label"`
-	Color       string   `yaml:"color"`
-	APIURL      string   `yaml:"api_url"`
-	TokenEnv    string   `yaml:"token_env"`
+	ID       string `yaml:"id"`
+	Name     string `yaml:"name"`
+	Label    string `yaml:"label"`
+	Color    string `yaml:"color"`
+	APIURL   string `yaml:"api_url"`
+	TokenEnv string `yaml:"token_env"`
+	// TokenInline is a literal token from a private (untracked) config file.
+	// Prefer token_env: the env var wins when both are set.
+	TokenInline string   `yaml:"token,omitempty"`
 	NoAuth      bool     `yaml:"no_auth"`
 	HistoryPath string   `yaml:"history_path"`
 	Enabled     bool     `yaml:"enabled"`
@@ -170,7 +173,7 @@ func applyEnv(cfg Config) Config {
 func resolveTokens(cfg Config) Config {
 	for i := range cfg.Instances {
 		inst := &cfg.Instances[i]
-		if !inst.NoAuth && inst.TokenEnv == "" {
+		if !inst.NoAuth && inst.TokenEnv == "" && inst.TokenInline == "" {
 			inst.TokenEnv = "PC_API_TOKEN"
 		}
 		if inst.TokenEnv != "" {
@@ -178,6 +181,11 @@ func resolveTokens(cfg Config) Config {
 				inst.Token = v
 				inst.HasToken = true
 			}
+		}
+		// Literal token from the config file: used only when the env var is unset.
+		if !inst.HasToken && inst.TokenInline != "" {
+			inst.Token = inst.TokenInline
+			inst.HasToken = true
 		}
 		if inst.HistoryPath == "" {
 			inst.HistoryPath = "history-" + inst.ID + ".jsonl"

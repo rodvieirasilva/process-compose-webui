@@ -33,6 +33,7 @@ instances:                   # at least one; ids must be unique
     color: "#3fb97f"         # switcher accent
     api_url: "http://127.0.0.1:18080/api/v1"  # process-compose API base (http or https)
     token_env: PC_API_TOKEN_MOTO  # NAME of the env var holding the token — never the value
+    # token: "…"               # or a literal token (private config.yaml only; token_env wins)
     history_path: "history-moto.jsonl"  # defaults to history-<id>.jsonl
     enabled: true            # false = hidden from the UI and not contacted
     tags: ["homelab", "moto"]
@@ -44,8 +45,9 @@ defaults:
 
 ## Tokens
 
-- A token **value** never goes in config, in a CLI flag, or in the browser.
-- Set the env var named by `token_env` before starting, e.g. `PC_API_TOKEN_MOTO='…'`.
+- Preferred: a token **value** goes in an env var, named by `token_env` in config, e.g. `PC_API_TOKEN_MOTO='…'`. Never in a CLI flag.
+- `token:` is also supported for a literal value in `config.yaml` (which is gitignored) — e.g. for a machine where exporting env vars is awkward. The env var named by `token_env` wins when it is set. Never commit a config file containing a token.
+- A token never reaches the browser: the BFF sends it as `X-PC-Token-Key` server-side.
 - Missing token: the instance is listed as unauthenticated and its actions fail with 401; the UI keeps working for the other instances. This is a warning, not a crash.
 - Legacy single-instance mode (no config file): `PC_API_URL` + `PC_API_TOKEN` apply to the default instance.
 

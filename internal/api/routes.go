@@ -61,6 +61,9 @@ func (s *Server) routes(fs http.FileSystem) {
 		route(pattern, summary, s.instanceHandler(build), append([]routeOpt{instanceNotFound()}, opts...)...)
 	}
 	inst("GET /api/instances/{id}/processes", "List processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })
+	inst("GET /api/instances/{id}/processes/ports", "Ports of every process (BFF fans out and caches)", func(rt *InstanceRuntime) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { s.processesPorts(w, r, rt) }
+	})
 	inst("GET /api/instances/{id}/process/{name}", "Process detail (merges /process/:name + /process/info/:name)", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })
 	inst("GET /api/instances/{id}/process/{name}/ports", "Ports of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })
 	inst("GET /api/instances/{id}/process/{name}/logs", "Logs of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processLogs }, withQuery("endOffset", "limit"))
@@ -88,6 +91,9 @@ func (s *Server) routes(fs http.FileSystem) {
 	}
 	def("GET /api/live", "Upstream liveness", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/live") })
 	def("GET /api/processes", "List processes", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })
+	def("GET /api/processes/ports", "Ports of every process (default instance)", func(rt *InstanceRuntime) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { s.processesPorts(w, r, rt) }
+	})
 	def("GET /api/process/{name}", "Process detail", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })
 	def("GET /api/process/{name}/ports", "Ports of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })
 	def("GET /api/graph", "Dependency graph", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/graph") })

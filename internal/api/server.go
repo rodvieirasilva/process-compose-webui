@@ -39,6 +39,8 @@ type Server struct {
 	metrics    *Metrics
 	routeSpecs []routeSpec
 	startedAt  time.Time
+	portsMu    sync.Mutex
+	portsCache map[string]portsCacheEntry
 }
 
 // Metrics are cheap in-memory counters (see /metrics).
@@ -53,10 +55,11 @@ type Metrics struct {
 // History stores are created per instance (history-<id>.jsonl).
 func New(cfg config.Config, log *logging.Logger, frontendFS http.FileSystem) (*Server, error) {
 	s := &Server{
-		cfg:       cfg,
-		log:       log,
-		instances: map[string]*InstanceRuntime{},
-		mux:       http.NewServeMux(),
+		cfg:        cfg,
+		log:        log,
+		instances:  map[string]*InstanceRuntime{},
+		portsCache: map[string]portsCacheEntry{},
+		mux:        http.NewServeMux(),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},

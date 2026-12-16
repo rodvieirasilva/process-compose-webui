@@ -1,9 +1,10 @@
 <script lang="ts">
-	import { Play, RotateCw, Square, ScrollText } from 'lucide-svelte';
+	import { ScrollText } from 'lucide-svelte';
 	import type { ProcessInfo } from '../types';
-	import { formatUptime, processActionMutation } from '../api';
+	import { formatUptime } from '../api';
 	import StatePill from './StatePill.svelte';
-	import { toast } from './Toasts.svelte';
+	import PortsCell from './PortsCell.svelte';
+	import ProcessActions from './ProcessActions.svelte';
 
 	let {
 		processes,
@@ -18,8 +19,6 @@
 		onOpen: (name: string, instanceId?: string) => void;
 		onStopRequest: (name: string, instanceId?: string) => void;
 	} = $props();
-
-	const action = processActionMutation();
 
 	const grouped = $derived.by(() => {
 		const q = search.trim().toLowerCase();
@@ -42,18 +41,10 @@
 		return [...groups.entries()];
 	});
 
-	function doAction(name: string, act: 'start' | 'restart' | 'stop') {
-		$action.mutate(
-			{ name, action: act },
-			{
-				onError: (e) => toast('error', `${act} ${name} failed: ${e.message}`)
-			}
-		);
-	}
-
-	function portsText(p: ProcessInfo): string {
-		if (!p.ports) return '—';
-		return Array.isArray(p.ports) ? p.ports.join(', ') : String(p.ports);
+	function healthText(p: ProcessInfo): string {
+		if (p.health) return String(p.health);
+		if (p.has_ready_probe) return p.is_ready === 'Ready' ? 'ready' : (p.is_ready ?? 'not ready');
+		return '—';
 	}
 </script>
 
@@ -84,7 +75,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each list as p (p.name)}
+						{#each list as p (`${p.instanceId ?? 'default'}:${p.name}`)}
 							{@const crashed = p.state === 'Failed' || p.state === 'Error'}
 							<tr
 								class="cursor-pointer border-b border-border last:border-0 hover:bg-muted/50"
@@ -105,52 +96,25 @@
 								<td class="px-2 py-2.5 font-mono text-xs">{p.pid ?? '—'}</td>
 								<td class="px-2 py-2.5">{formatUptime(p.uptime)}</td>
 								<td class="px-2 py-2.5">{p.restarts ?? '—'}</td>
-								<td class="px-2 py-2.5 font-mono text-xs">{portsText(p)}</td>
-								<td class="px-2 py-2.5">{p.health ?? '—'}</td>
+								<td class="px-2 py-2.5">
+									<PortsCell name={p.name} instanceId={p.instanceId} ports={p.ports} />
+								</td>
+								<td class="px-2 py-2.5">{healthText(p)}</td>
 								<td class="px-4 py-2.5">
-									<div class="flex justify-end gap-1">
-										<button
-											class="rounded-lg border border-border p-1.5 hover:bg-muted disabled:opacity-40"
-											disabled={p.state === 'Running'}
-											aria-label="Start {p.name}"
-											title="Start"
-											onclick={(e) => {
-												e.stopPropagation();
-												doAction(p.name, 'start');
-											}}
-										>
-											<Play class="h-4 w-4" />
-										</button>
-										<button
-											class="rounded-lg border border-border p-1.5 hover:bg-muted"
-											aria-label="Restart {p.name}"
-											title="Restart"
-											onclick={(e) => {
-												e.stopPropagation();
-												doAction(p.name, 'restart');
-											}}
-										>
-											<RotateCw class="h-4 w-4" />
-										</button>
-										<button
-											class="rounded-lg border border-border p-1.5 hover:bg-muted disabled:opacity-40"
-											disabled={p.state === 'Stopped'}
-											aria-label="Stop {p.name}"
-											title="Stop"
-											onclick={(e) => {
-												e.stopPropagation();
-												onStopRequest(p.name, p.instanceId);
-											}}
-										>
-											<Square class="h-4 w-4" />
-										</button>
+									<div class="flex items-center justify-end gap-1">
+										<ProcessActions
+											name={p.name}
+											instanceId={p.instanceId}
+											state={p.state}
+											onStopRequest={() => onStopRequest(p.name, p.instanceId)}
+										/>
 										<button
 											class="rounded-lg border border-border p-1.5 hover:bg-muted"
 											aria-label="Logs for {p.name}"
 											title="Logs"
 											onclick={(e) => {
 												e.stopPropagation();
-												onOpen(p.name);
+												onOpen(p.name, p.instanceId);
 											}}
 										>
 											<ScrollText class="h-4 w-4" />

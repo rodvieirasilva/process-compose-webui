@@ -28,6 +28,7 @@ export const keys = {
 	ui: ['ui'] as const,
 	processes: (instanceId = 'default') => ['processes', instanceId] as const,
 	process: (name: string, instanceId = 'default') => ['process', instanceId, name] as const,
+	ports: (instanceId = 'default') => ['ports', instanceId] as const,
 	logs: (name: string, instanceId = 'default') => ['logs', instanceId, name] as const,
 	history: (name?: string, instanceId = 'default') =>
 		['history', instanceId, name ?? 'all'] as const,
@@ -95,6 +96,17 @@ export function processQuery(name: string, instanceId = 'default') {
 		queryFn: () => req<ProcessInfo>(`${base}/process/${encodeURIComponent(name)}`),
 		staleTime: 2000,
 		enabled: !!name
+	});
+}
+
+// Ports for every process of an instance in one call (the BFF fans out and caches).
+export function portsMapQuery(instanceId = 'default') {
+	const base =
+		instanceId === 'default' ? '/api' : `/api/instances/${encodeURIComponent(instanceId)}`;
+	return createQuery({
+		queryKey: keys.ports(instanceId),
+		queryFn: () => req<Record<string, number[]>>(`${base}/processes/ports`),
+		staleTime: 30000
 	});
 }
 

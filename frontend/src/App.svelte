@@ -20,25 +20,23 @@
 	import ConfirmDialog from './lib/components/ConfirmDialog.svelte';
 	import Toasts, { toast } from './lib/components/Toasts.svelte';
 	import { registerWebMCP } from './lib/webmcp';
+	import { uiParams, syncUrl, loadUrl, openProcess, closeProcess } from './lib/urlState.svelte';
 
 	const queryClient = useQueryClient();
 
-	let view: 'processes' | 'graph' = $state('processes');
-	let search = $state('');
-	let drawerName: string | null = $state(null);
-	let drawerInstance: string = $state('default');
-	// Instance selection: 'all' or an instance id; persisted in ?instance= so views are shareable.
-	let selectedInstance: string = $state(
-		new URLSearchParams(location.search).get('instance') ?? 'all'
-	);
+	let view: 'processes' | 'graph' = $state(location.pathname === '/graph' ? 'graph' : 'processes');
+	// Everything shareable lives in the query string (lib/urlState.svelte.ts).
+	const drawerName = $derived(uiParams.process || null);
+	const drawerInstance = $derived(uiParams.pi || 'default');
 	let searchInput: HTMLInputElement | null = $state(null);
 	let stopTarget: string | null = $state(null);
 	let stopTargetInstance: string = $state('default');
 	let stopConfirmOpen = $state(false);
 	let stopAllOpen = $state(false);
-	let historyOpen = $state(false);
 	let wsLive = $state(false);
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+	$effect(() => syncUrl());
 
 	const cluster = clusterQuery();
 	const instances = instancesQuery();
@@ -49,27 +47,26 @@
 	$effect(() => {
 		document.title = appTitle;
 	});
-	const project = $derived(projectQuery(selectedInstance === 'all' ? 'default' : selectedInstance));
+	const project = $derived(
+		projectQuery(uiParams.instance === 'all' ? 'default' : uiParams.instance)
+	);
 	const allHistory = $derived(
-		historyQuery(undefined, 100, selectedInstance === 'all' ? 'default' : selectedInstance)
+		historyQuery(undefined, 100, uiParams.instance === 'all' ? 'default' : uiParams.instance)
 	);
 	const stopAll = $derived(
-		stopAllMutation(selectedInstance === 'all' ? 'default' : selectedInstance)
+		stopAllMutation(uiParams.instance === 'all' ? 'default' : uiParams.instance)
 	);
 
 	function selectInstance(id: string) {
-		selectedInstance = id;
-		const u = new URL(location.href);
-		u.searchParams.set('instance', id);
-		history.replaceState({}, '', u);
+		uiParams.instance = id;
 	}
 
 	const counts = $derived.by(() => {
 		const c = $cluster.data;
 		if (!c) return { running: 0, stopped: 0, failed: 0 };
-		if (selectedInstance === 'all')
+		if (uiParams.instance === 'all')
 			return { running: c.running, stopped: c.stopped, failed: c.failed };
-		const inst = c.instances.find((i) => i.id === selectedInstance);
+		const inst = c.instances.find((i) => i.id === uiParams.instance);
 		return inst
 			? { running: inst.running, stopped: inst.stopped, failed: inst.failed }
 			: { running: 0, stopped: 0, failed: 0 };
@@ -89,12 +86,13 @@
 
 	function navigate(v: 'processes' | 'graph') {
 		view = v;
-		history.pushState({}, '', v === 'graph' ? '/graph' : '/');
+		const u = new URL(location.href);
+		u.pathname = v === 'graph' ? '/graph' : '/';
+		history.pushState({}, '', u);
 	}
 
 	function openDrawer(name: string, instanceId?: string) {
-		drawerName = name;
-		drawerInstance = instanceId ?? (selectedInstance === 'all' ? 'default' : selectedInstance);
+		openProcess(name, instanceId ?? (uiParams.instance === 'all' ? 'default' : uiParams.instance));
 	}
 
 	onMount(() => {
@@ -107,6 +105,11 @@
 			}
 		};
 		window.addEventListener('keydown', onKey);
+		const onPop = () => {
+			loadUrl();
+			view = location.pathname === '/graph' ? 'graph' : 'processes';
+		};
+		window.addEventListener('popstate', onPop);
 
 		let disconnect: (() => void) | null = null;
 		let wsTimer: ReturnType<typeof setTimeout> | null = null;
@@ -122,7 +125,7 @@
 						pollTimer = null;
 					}
 				},
-				selectedInstance === 'all' ? 'default' : selectedInstance
+				uiParams.instance === 'all' ? 'default' : uiParams.instance
 			);
 			// If no WS event arrives, assume WS is down and poll every 2s.
 			wsTimer = setTimeout(() => {
@@ -137,6 +140,7 @@
 
 		return () => {
 			window.removeEventListener('keydown', onKey);
+			window.removeEventListener('popstate', onPop);
 			disconnect?.();
 			if (wsTimer) clearTimeout(wsTimer);
 			if (pollTimer) clearInterval(pollTimer);
@@ -170,7 +174,7 @@
 			</span>
 			{#if ($instances.data ?? []).length > 1}
 				<select
-					bind:value={selectedInstance}
+					bind:value={uiParams.instance}
 					onchange={(e) => selectInstance((e.target as HTMLSelectElement).value)}
 					class="rounded-xl border border-border bg-card px-2 py-1.5 text-sm"
 					aria-label="Select instance"
@@ -194,7 +198,7 @@
 				/>
 				<input
 					bind:this={searchInput}
-					bind:value={search}
+					bind:value={uiParams.q}
 					type="search"
 					placeholder="Search…  ( / )"
 					aria-label="Search processes"
@@ -205,7 +209,7 @@
 				class="relative rounded-xl border border-border p-2 hover:bg-muted"
 				aria-label="Alerts"
 				title="Crash / health alerts"
-				onclick={() => (historyOpen = !historyOpen)}
+				onclick={() => (uiParams.alerts = !uiParams.alerts)}
 			>
 				<Bell class="h-4 w-4" />
 				{#if unreadAlerts > 0}
@@ -251,13 +255,13 @@
 		</nav>
 	</header>
 
-	{#if historyOpen}
+	{#if uiParams.alerts}
 		<section class="card mt-3 max-h-72 overflow-auto p-4" aria-label="Recent alerts">
 			<div class="mb-2 flex items-center justify-between">
 				<h2 class="text-sm font-semibold">Recent crashes &amp; health failures</h2>
 				<button
 					class="text-xs text-muted-foreground hover:text-foreground"
-					onclick={() => (historyOpen = false)}
+					onclick={() => (uiParams.alerts = false)}
 				>
 					Close
 				</button>
@@ -294,8 +298,8 @@
 		>
 			{#if view === 'processes'}
 				<Processes
-					{search}
-					instanceId={selectedInstance}
+					search={uiParams.q}
+					instanceId={uiParams.instance}
 					onOpen={openDrawer}
 					onStopRequest={(n, iid) => {
 						stopTarget = n;
@@ -304,7 +308,7 @@
 					}}
 				/>
 			{:else}
-				<Graph instanceId={selectedInstance} onOpen={openDrawer} />
+				<Graph instanceId={uiParams.instance} onOpen={openDrawer} />
 			{/if}
 			{#snippet failed()}
 				<div class="card p-8 text-center text-sm">
@@ -330,11 +334,7 @@
 </div>
 
 {#if drawerName}
-	<ProcessDrawer
-		name={drawerName}
-		instanceId={drawerInstance}
-		onClose={() => (drawerName = null)}
-	/>
+	<ProcessDrawer name={drawerName} instanceId={drawerInstance} onClose={closeProcess} />
 {/if}
 
 <ConfirmDialog
