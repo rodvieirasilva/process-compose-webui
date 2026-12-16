@@ -1,0 +1,62 @@
+[tools]
+go = "1.24.0"
+node = "22.12.0"
+goreleaser = "2.10.0"
+gitleaks = "latest"
+shellcheck = "0.10.0"
+syft = "1.20.0"
+
+[settings]
+experimental = true
+
+[tasks.dev]
+description = "Start the Go BFF (frontend dev server runs separately: cd frontend && npm run dev)"
+run = "go run ./cmd/process-compose-webui"
+
+[tasks.build]
+description = "Build the frontend, then the linux/arm64 binary"
+run = "make build"
+
+[tasks.build-all]
+description = "Build linux amd64 + arm64 binaries"
+run = "make build-all"
+
+[tasks.lint]
+description = "go vet + gofmt check + svelte-check + shellcheck"
+run = "test -z \"$(gofmt -l cmd internal test)\" && go vet ./... && cd test/mock-pc && go vet ./... && cd ../.. && cd frontend && npm run check && cd .. && shellcheck test/*.sh"
+
+[tasks.format]
+description = "Auto-format Go and frontend code"
+run = "gofmt -w cmd internal test && cd frontend && npx prettier --write 'src/**/*.{ts,svelte}' 'index.html'"
+
+[tasks.format-check]
+description = "Check formatting without changing files (CI)"
+run = "test -z \"$(gofmt -l cmd internal test)\" && cd frontend && npx prettier --check 'src/**/*.{ts,svelte}' 'index.html'"
+
+[tasks.dupes]
+description = "Copy-paste / clone detection (jscpd via npx; skipped with a note if unavailable offline)"
+run = "npx -y jscpd@4.0.4 --min-lines 20 --min-tokens 80 --threshold 5 cmd internal frontend/src || echo 'dupes: jscpd unavailable or threshold exceeded — see output above'"
+
+[tasks.test]
+description = "Go unit tests with coverage (config/history/api) + svelte-check"
+run = "go test ./internal/... -coverprofile=.build/coverage.out -covermode=atomic && go tool cover -func=.build/coverage.out | tail -1 && cd frontend && npm run check"
+
+[tasks.test-e2e]
+description = "End-to-end test against two mock process-compose instances"
+run = "bash test/run-mock-test.sh"
+
+[tasks.secrets]
+description = "Scan git history and workspace for leaked credentials with gitleaks"
+run = "gitleaks git --no-banner --redact"
+
+[tasks.media]
+description = "Screenshots/GIFs — not automated yet; see docs/media.md"
+run = "echo 'media: no automated screenshot tooling yet (see docs/media.md); add Playwright captures before 0.2.0'"
+
+[tasks.check]
+description = "Run all pre-commit/CI checks in one command"
+depends = ["lint", "format-check", "test", "test-e2e", "secrets"]
+
+[tasks.release]
+description = "Dry-run GoReleaser locally (no publish)"
+run = "goreleaser release --clean --skip=publish --snapshot"

@@ -1,0 +1,62 @@
+# process-compose-webui API — request file
+# Base: http://127.0.0.1:18081 (replace with your Tailscale IP)
+
+### Health
+GET http://127.0.0.1:18081/healthz
+
+### Readiness
+GET http://127.0.0.1:18081/readyz
+
+### Version
+GET http://127.0.0.1:18081/version
+
+### Version (API)
+GET http://127.0.0.1:18081/api/version
+
+### Metrics
+GET http://127.0.0.1:18081/metrics
+
+### OpenAPI
+GET http://127.0.0.1:18081/openapi.yaml
+
+### llms.txt
+GET http://127.0.0.1:18081/llms.txt
+
+### Instances
+GET http://127.0.0.1:18081/api/instances
+
+### Cluster aggregate
+GET http://127.0.0.1:18081/api/cluster
+
+### Processes (moto)
+GET http://127.0.0.1:18081/api/instances/moto/processes
+
+### Process detail (moto)
+GET http://127.0.0.1:18081/api/instances/moto/process/adguard
+
+### Process logs (moto)
+GET http://127.0.0.1:18081/api/instances/moto/process/adguard/logs?endOffset=0&limit=100
+
+### History (moto)
+GET http://127.0.0.1:18081/api/instances/moto/history?name=adguard&limit=100
+
+### Graph (moto)
+GET http://127.0.0.1:18081/api/instances/moto/graph
+
+### Project (moto)
+GET http://127.0.0.1:18081/api/instances/moto/project
+
+### Start a process (moto)
+POST http://127.0.0.1:18081/api/instances/moto/process/telegram-bot/start
+
+### Restart a process (moto)
+POST http://127.0.0.1:18081/api/instances/moto/process/adguard/restart
+
+### Stop a process (moto)
+PATCH http://127.0.0.1:18081/api/instances/moto/process/adguard/stop
+
+### Stop all (moto)
+PATCH http://127.0.0.1:18081/api/instances/moto/processes/stop
+
+### Legacy: processes (default instance)
+GET http://127.0.0.1:18081/api/processes

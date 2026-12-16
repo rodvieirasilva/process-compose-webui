@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+      - name: Lint
+        run: mise run lint
+      - name: Format check
+        run: mise run format-check
+      - name: Go tests with coverage
+        run: mise run test
+      - name: Coverage report
+        run: go tool cover -func=.build/coverage.out | tail -20
+      - name: Frontend build
+        run: cd frontend && npm ci && npm run build
+      - name: Bundle budget (JS < 250 kB raw)
+        run: |
+          size=$(stat -c%s frontend/dist/assets/*.js | sort -n | tail -1)
+          echo "largest JS bundle: $size bytes"
+          test "$size" -lt 256000
+      - name: No data-testid in release build
+        run: |
+          if grep -r "data-testid" frontend/dist/; then echo "data-testid leaked into build"; exit 1; fi
+          echo "no data-testid in build"
+      - name: E2E (two mock instances)
+        run: mise run test-e2e
+      - name: Gitleaks
+        run: mise run secrets

@@ -1,0 +1,101 @@
+# process-compose-webui
+
+Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a Go BFF + Svelte 5 + TanStack Query dashboard that aggregates **multiple independent process-compose instances** (a homelab "cluster"), configured as code.
+
+> process-compose itself does **not** cluster. "Cluster" here means this UI aggregates N independent process-compose APIs (e.g. a Moto G8 on 18080, a PC, another machine), each with its own API URL + token, in one view.
+
+![version](https://img.shields.io/github/v/release/rodvieirasilva/process-compose-webui)
+![license](https://img.shields.io/github/license/rodvieirasilva/process-compose-webui)
+
+## Features
+
+- **Multi-instance cluster** — instance switcher (All instances + each instance, with label/color), aggregate overview cards, per-instance drawer/graph/history, per-instance connection errors shown inline (one dead instance never breaks the others), instance id in the URL (`?instance=moto`) so views are shareable.
+- **Config as code** — `config.yaml` (see `config.example.yaml`) + env overrides + CLI flags, precedence flags > env > config file > defaults. Tokens are never in config — only the env-var name (`token_env`).
+- **Live updates** — WebSocket bridges to each instance's `/process/states/ws` and `/process/logs/ws`; polling fallback every 2s if the WS is down.
+- **History** — process-compose has no history endpoint, so the BFF records state transitions per instance to `history-<id>.jsonl` (200/process) and serves them at `/api/instances/{id}/history`.
+- **Oxmgr-style layout, Arcane-style look** — process table grouped by namespace, right drawer with Logs / Details / History tabs, alerts bell, dark-first glass UI, mobile-first.
+- **Ops endpoints** — `GET /healthz`, `GET /readyz`, `GET /version` (SemVer + commit + UTC build timestamp + release URL), `GET /metrics`, `GET /openapi.yaml`, `GET /llms.txt`.
+- **Security** — binds `127.0.0.1:18081` by default; reach it over Tailscale. The token lives server-side only (sent as `X-PC-Token-Key`), never in the browser, never in logs, never in config.
+
+## Quick start (mise)
+
+```sh
+mise install
+mise run dev          # or: mise run build && ./process-compose-webui-linux-arm64
+```
+
+Then open `http://127.0.0.1:18081` (or your Tailscale IP).
+
+### Multi-instance config
+
+```yaml
+# config.yaml — copy config.example.yaml
+server: {addr: "127.0.0.1:18081", log_level: "info"}
+instances:
+  - id: moto
+    label: "Moto G8"
+    api_url: "http://127.0.0.1:18080/api/v1"
+    token_env: PC_API_TOKEN_MOTO
+  - id: pc2
+    label: "PC 2"
+    api_url: "http://192.168.1.50:18080/api/v1"
+    token_env: PC_API_TOKEN_PC2
+defaults: {refresh_ms: 2000, log_limit: 100}
+```
+
+```sh
+export PC_API_TOKEN_MOTO='…' PC_API_TOKEN_PC2='…'
+process-compose-webui config validate --config config.yaml   # exit 0 ok, 2 invalid
+process-compose-webui --config config.yaml
+```
+
+Full reference: [docs/config.md](docs/config.md). CLI: `process-compose-webui --help`, `process-compose-webui --version [--json]`.
+
+## Ports
+
+| Port | Service |
+| --- | --- |
+| 5353 | AdGuard Home DNS (redirected from 53 by iptables on the phone) |
+| 8080 | AdGuard Home web UI |
+| 18080 | process-compose API (`X-PC-Token-Key`, localhost only) |
+| 18081 | process-compose-webui (this repo) |
+
+## Architecture
+
+```
+browser ──► process-compose-webui (Go BFF, 127.0.0.1:18081, embeds Svelte dist)
+              ├─► process-compose #1 (moto, 18080, token from env)
+              ├─► process-compose #2 (pc2, token from env)
+              └─► history-<id>.jsonl (state transitions, 200/process)
+```
+
+- Backend: `internal/config` (YAML + env + flags), `internal/api` (proxy/cluster/WS/history subscription), `internal/history` (JSONL store), `internal/logging` (structured JSON logs, secrets scrubbed), `internal/version` (ldflags metadata).
+- Frontend: `frontend/src` — Svelte 5 + TanStack Query, `lib/api.ts` (instance-namespaced query keys), `lib/i18n.ts` (en-US strings module), components under `lib/components`.
+
+## API
+
+See [internal/api/openapi.yaml](internal/api/openapi.yaml) or `GET /openapi.yaml` on a running instance. Try them from [api.http](api.http). Legacy single-instance routes (`/api/processes`, `/api/process/{name}`, …) still work and default to the first configured instance.
+
+## Screenshots
+
+_TODO — see [docs/media.md](docs/media.md). No automated screenshot tooling yet; capture the Processes view + drawer before 0.2.0._
+
+## Development
+
+```sh
+mise run check     # lint + format:check + tests + e2e + gitleaks
+mise run test      # go test ./internal/... with coverage
+mise run test-e2e  # two mock process-compose instances (moto + pc2)
+mise run secrets   # gitleaks
+mise run release   # goreleaser dry-run (no publish)
+```
+
+Releases: see [RELEASE.md](RELEASE.md). Changelog: [CHANGELOG.md](CHANGELOG.md).
+
+## Checklist deviations (ai-utils engineering-guides)
+
+- **API coverage 76.5%** (goal ≥80%): `internal/config` 83.5%, `internal/history` 80.2%, `internal/logging` 84.4%, `internal/version` 100%. The uncovered `internal/api` lines are upstream-error paths in the proxy/WS bridge; tracked as issue #1.
+- **`/metrics`**: cheap JSON counters, not Prometheus format (accepted: no Prometheus in the Moto stack; a Prometheus exporter is issue #2).
+- **Project name / alerts bell** show the default instance when "All instances" is selected (accepted: per-instance data is shown in the table/drawer; full per-instance project switching is issue #3).
+- **Screenshots**: none yet (see docs/media.md).
+- **Bundle budget**: frontend JS 229.98 kB raw / 74.71 kB gzip, under the 250 kB raw budget.

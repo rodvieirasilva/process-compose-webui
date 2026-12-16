@@ -1,0 +1,30 @@
+# process-compose-webui config as code. Copy to config.yaml and edit.
+# Tokens are NEVER written here — only the name of the env var that holds
+# each token (token_env). Precedence: flags > env > this file > defaults.
+server:
+  addr: "127.0.0.1:18081"
+  log_level: "info" # silent|error|warn|info|debug|trace
+
+instances:
+  - id: moto
+    name: moto
+    label: "Moto G8"
+    color: "#3fb97f"
+    api_url: "http://127.0.0.1:18080/api/v1"
+    token_env: PC_API_TOKEN_MOTO
+    history_path: "history-moto.jsonl"
+    enabled: true
+    tags: ["homelab", "moto"]
+  - id: pc2
+    name: pc2
+    label: "PC 2"
+    color: "#5b8def"
+    api_url: "http://192.168.1.50:18080/api/v1"
+    token_env: PC_API_TOKEN_PC2
+    history_path: "history-pc2.jsonl"
+    enabled: true
+    tags: ["homelab", "pc"]
+
+defaults:
+  refresh_ms: 2000
+  log_limit: 100

@@ -1,3 +1,37 @@
 # process-compose-webui
 
-> Web UI for process-compose — Go BFF + Svelte 5 dashboard for multiple process-compose instances (homelab cluster), config as code.
+> Web UI for process-compose — Go BFF + Svelte 5 dashboard for multiple
+> process-compose instances (homelab cluster), config as code.
+
+## Docs
+
+- README: https://github.com/rodvieirasilva/process-compose-webui#readme
+- Config reference: https://github.com/rodvieirasilva/process-compose-webui/blob/main/docs/config.md
+- OpenAPI: /openapi.yaml (served by the binary)
+- Release: https://github.com/rodvieirasilva/process-compose-webui/releases/tag/v0.1.0
+
+## Endpoints
+
+- Ops: GET /healthz, GET /readyz, GET /version, GET /metrics, GET /openapi.yaml, GET /llms.txt
+- Cluster: GET /api/instances, GET /api/cluster
+- Per instance: GET /api/instances/{id}/processes, GET /api/instances/{id}/process/{name},
+  GET /api/instances/{id}/process/{name}/logs, DELETE .../logs,
+  POST .../start, POST .../restart, PATCH .../stop,
+  GET /api/instances/{id}/graph, GET /api/instances/{id}/project,
+  GET /api/instances/{id}/history,
+  WS /api/instances/{id}/states/ws, WS /api/instances/{id}/logs/ws?name=X
+- Backward compat (default instance): GET /api/processes, /api/process/{name},
+  /api/graph, /api/project, /api/history, WS /api/states/ws, /api/logs/ws
+
+## Config
+
+`config.yaml` (see `config.example.yaml`): server.addr, server.log_level,
+instances[].{id,name,label,color,api_url,token_env,history_path,enabled,tags},
+defaults.{refresh_ms,log_limit}. Tokens are never in config — only the env-var
+name (e.g. PC_API_TOKEN_MOTO). Precedence: flags > env > config file > defaults.
+Validate with: `process-compose-webui config validate [--config file]` (exit 0 ok, 2 invalid).
+
+## Security
+
+Localhost only by default (127.0.0.1:18081), access via Tailscale.
+The token lives server-side only and is sent as X-PC-Token-Key.

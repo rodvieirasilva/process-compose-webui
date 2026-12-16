@@ -1,0 +1,79 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Arcane-style visual system: OKLCH, translucent cards, backdrop blur, rounded-xl. */
+:root {
+	--background: oklch(0.99 0 0);
+	--foreground: oklch(0.21 0.01 260);
+	--card: oklch(1 0 0 / 0.7);
+	--card-foreground: oklch(0.21 0.01 260);
+	--muted: oklch(0.96 0.005 260);
+	--muted-foreground: oklch(0.55 0.01 260);
+	--border: oklch(0.9 0.005 260);
+	--primary: oklch(0.55 0.15 250);
+	--primary-foreground: oklch(0.99 0 0);
+	--destructive: oklch(0.55 0.2 25);
+	--success: oklch(0.6 0.15 150);
+	--warning: oklch(0.7 0.15 80);
+	--radius: 0.75rem;
+}
+
+.dark {
+	--background: oklch(0.16 0.01 260);
+	--foreground: oklch(0.93 0.005 260);
+	--card: oklch(0.22 0.01 260 / 0.7);
+	--card-foreground: oklch(0.93 0.005 260);
+	--muted: oklch(0.25 0.01 260);
+	--muted-foreground: oklch(0.65 0.01 260);
+	--border: oklch(0.32 0.01 260);
+	--primary: oklch(0.7 0.15 250);
+	--primary-foreground: oklch(0.16 0.01 260);
+	--destructive: oklch(0.65 0.2 25);
+	--success: oklch(0.75 0.15 150);
+	--warning: oklch(0.8 0.15 80);
+}
+
+@theme inline {
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-border: var(--border);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-destructive: var(--destructive);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--radius-xl: var(--radius);
+}
+
+html,
+body {
+	height: 100%;
+}
+
+body {
+	background: var(--background);
+	color: var(--foreground);
+	font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+.card {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	backdrop-filter: blur(12px);
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+	background: var(--border);
+	border-radius: 3px;
+}
