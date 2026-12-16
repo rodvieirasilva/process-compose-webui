@@ -30,14 +30,15 @@ type InstanceRuntime struct {
 
 // Server holds the BFF state for all instances.
 type Server struct {
-	cfg       config.Config
-	log       *logging.Logger
-	instances map[string]*InstanceRuntime
-	order     []string
-	mux       *http.ServeMux
-	upgrader  websocket.Upgrader
-	metrics   *Metrics
-	startedAt time.Time
+	cfg        config.Config
+	log        *logging.Logger
+	instances  map[string]*InstanceRuntime
+	order      []string
+	mux        *http.ServeMux
+	upgrader   websocket.Upgrader
+	metrics    *Metrics
+	routeSpecs []routeSpec
+	startedAt  time.Time
 }
 
 // Metrics are cheap in-memory counters (see /metrics).

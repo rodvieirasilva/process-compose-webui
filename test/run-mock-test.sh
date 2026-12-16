@@ -73,8 +73,39 @@ check_contains "process detail merges info (cpu)" "http://127.0.0.1:18081/api/in
 check_contains "graph" "http://127.0.0.1:18081/api/instances/moto/graph" "telegram-bot"
 check_contains "project" "http://127.0.0.1:18081/api/instances/moto/project" "homelab"
 check_contains "logs" "http://127.0.0.1:18081/api/instances/moto/process/adguard/logs?endOffset=0&limit=100" "AdGuard Home started"
-check_contains "frontend served" "http://127.0.0.1:18081/" "Moto Homelab"
+check_contains "frontend served" "http://127.0.0.1:18081/" "process-compose-webui"
 check_contains "unknown instance is 404 problem" "http://127.0.0.1:18081/api/instances/nope/processes" "instance_not_found"
+check_contains "api version alias" "http://127.0.0.1:18081/api/version" '"version"'
+check_contains "metrics counters" "http://127.0.0.1:18081/metrics" "requests_by_route"
+check_contains "openapi generated from routes" "http://127.0.0.1:18081/openapi.yaml" '/api/instances/{id}/processes'
+check_contains "llms.txt served" "http://127.0.0.1:18081/llms.txt" "process-compose-webui"
+check_contains "process ports" "http://127.0.0.1:18081/api/instances/moto/process/adguard/ports" "5353"
+check_contains "legacy live" "http://127.0.0.1:18081/api/live" "ok"
+check_contains "legacy process detail" "http://127.0.0.1:18081/api/process/adguard" "adguard"
+check_contains "legacy graph" "http://127.0.0.1:18081/api/graph" "telegram-bot"
+check_contains "legacy project" "http://127.0.0.1:18081/api/project" "homelab"
+check_contains "legacy history" "http://127.0.0.1:18081/api/history" "telegram-bot"
+
+# The SPA must actually render: svelte-check and vite build are static and cannot
+# catch runtime errors (e.g. a missing QueryClient context = blank screen).
+CHROME_BIN="$(command -v chromium || command -v chromium-browser || command -v google-chrome || true)"
+if [ -n "$CHROME_BIN" ]; then
+  if timeout 30 "$CHROME_BIN" --headless=new --no-sandbox --disable-gpu \
+      --virtual-time-budget=5000 --dump-dom "http://127.0.0.1:18081/?instance=all" \
+      > /tmp/pc-test/dom.html 2>/dev/null &&
+    grep -qF "Moto Homelab" /tmp/pc-test/dom.html &&
+    grep -qF "adguard" /tmp/pc-test/dom.html &&
+    ! grep -qF "QueryClient was not found" /tmp/pc-test/dom.html; then
+    echo "PASS: app renders in a browser"
+  else
+    echo "FAIL: app renders in a browser (blank screen or runtime error)"
+    head -c 500 /tmp/pc-test/dom.html
+    echo
+    fail=1
+  fi
+else
+  echo "SKIP: app renders in a browser (no chromium/google-chrome installed)"
+fi
 
 check "start proxy (pc2)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/pc2/process/pc2-telegram-bot/start
 check "restart proxy (moto)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/moto/process/adguard/restart
@@ -94,6 +125,26 @@ ws.onerror = (e) => { console.error("WS error", e.message); process.exit(1); };
 setTimeout(() => { console.error("WS timeout"); process.exit(1); }, 5000);
 ' > /tmp/pc-test/ws.out 2>&1; then echo "PASS: per-instance states WS bridge"; cat /tmp/pc-test/ws.out; else echo "FAIL: per-instance states WS bridge"; cat /tmp/pc-test/ws.out; fail=1; fi
 
+# Logs WS bridge per instance.
+if node -e '
+const ws = new WebSocket("ws://127.0.0.1:18081/api/instances/moto/logs/ws?name=adguard");
+ws.onmessage = (e) => { console.log("WS frame:", e.data); process.exit(0); };
+ws.onerror = (e) => { console.error("WS error", e.message); process.exit(1); };
+setTimeout(() => { console.error("WS timeout"); process.exit(1); }, 5000);
+' > /tmp/pc-test/logs-ws.out 2>&1; then echo "PASS: per-instance logs WS bridge"; cat /tmp/pc-test/logs-ws.out; else echo "FAIL: per-instance logs WS bridge"; cat /tmp/pc-test/logs-ws.out; fail=1; fi
+
+# Browser E2E (Playwright): real user journeys, failing on console errors.
+if [ -n "${CHROME_BIN:-}" ]; then
+  if (cd frontend && CHROME_BIN="$CHROME_BIN" E2E_BASE_URL="http://127.0.0.1:18081" npx playwright test); then
+    echo "PASS: browser e2e (playwright)"
+  else
+    echo "FAIL: browser e2e (playwright)"
+    fail=1
+  fi
+else
+  echo "SKIP: browser e2e (playwright) (no chromium/google-chrome installed)"
+fi
+
 # --- one instance down must not break the other ---
 kill $MOCK2; sleep 1
 check_contains "cluster survives pc2 down" "http://127.0.0.1:18081/api/cluster" '"total":3'
@@ -107,6 +158,18 @@ PC_API_TOKEN_MOTO="$TOKEN" PC_API_TOKEN_PC2="$TOKEN" \
 UI_PID=$!
 sleep 2
 check_contains "history persists after restart" "http://127.0.0.1:18081/api/instances/moto/history?name=telegram-bot" "token missing"
+
+# Mutating routes: namespaces, legacy aliases, stop-all, project stop.
+check "namespace start proxy (moto)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/moto/namespace/default/start
+check "namespace restart proxy (moto)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/moto/namespace/default/restart
+check "namespace stop proxy (moto)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/moto/namespace/default/stop
+check "legacy start" curl -fsS -X POST http://127.0.0.1:18081/api/process/adguard/start
+check "legacy restart" curl -fsS -X POST http://127.0.0.1:18081/api/process/adguard/restart
+check "legacy stop" curl -fsS -X PATCH http://127.0.0.1:18081/api/process/adguard/stop
+check "stop all proxy (moto)" curl -fsS -X PATCH http://127.0.0.1:18081/api/instances/moto/processes/stop
+check "project stop proxy (moto)" curl -fsS -X POST http://127.0.0.1:18081/api/instances/moto/project/stop
+check "legacy stop all" curl -fsS -X PATCH http://127.0.0.1:18081/api/processes/stop
+check "legacy project stop" curl -fsS -X POST http://127.0.0.1:18081/api/project/stop
 
 # Token must not appear in any frontend bundle or be sent to the browser.
 if grep -rqF "$TOKEN" frontend/dist/; then echo "FAIL: token found in frontend/dist"; grep -rlF "$TOKEN" frontend/dist/; fail=1; else echo "PASS: token absent from frontend/dist"; fi

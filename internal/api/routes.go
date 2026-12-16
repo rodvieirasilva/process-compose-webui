@@ -8,71 +8,90 @@ import (
 	"time"
 )
 
-//go:embed openapi.yaml
-var openapiYAML []byte
-
 //go:embed llms.txt
 var llmsTXT []byte
 
 func (s *Server) routes(fs http.FileSystem) {
 	m := s.mux
-	wrap := func(route string, h http.HandlerFunc) http.HandlerFunc {
-		return s.withRequestID(route, h)
+	// record documents a route without registering it (used for WS bridges,
+	// which must not be wrapped: statusWriter hides http.Hijacker).
+	record := func(pattern, summary string, opts ...routeOpt) {
+		sp := newRouteSpec(pattern, summary)
+		for _, o := range opts {
+			o(&sp)
+		}
+		s.routeSpecs = append(s.routeSpecs, sp)
 	}
+	route := func(pattern, summary string, h http.HandlerFunc, opts ...routeOpt) {
+		record(pattern, summary, opts...)
+		m.HandleFunc(pattern, s.withRequestID(pattern, h))
+	}
+
 	// Ops endpoints (no instance needed)
-	m.HandleFunc("GET /healthz", wrap("GET /healthz", s.healthz))
-	m.HandleFunc("GET /readyz", wrap("GET /readyz", s.readyz))
-	m.HandleFunc("GET /version", wrap("GET /version", s.versionHandler))
-	m.HandleFunc("GET /api/version", wrap("GET /api/version", s.versionHandler))
-	m.HandleFunc("GET /metrics", wrap("GET /metrics", s.metricsHandler))
-	m.HandleFunc("GET /openapi.yaml", wrap("GET /openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
+	route("GET /healthz", "Liveness", s.healthz)
+	route("GET /readyz", "Readiness (at least one instance answers /live)", s.readyz, withResponses(map[string]string{"503": "not ready"}))
+	route("GET /version", "Build metadata (SemVer, commit, UTC timestamp, release URL)", s.versionHandler)
+	route("GET /api/version", "Build metadata (alias of /version)", s.versionHandler)
+	route("GET /metrics", "Cheap JSON counters (requests/errors by route, uptime)", s.metricsHandler)
+	route("GET /openapi.yaml", "This spec, generated from the route table", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
-		_, _ = w.Write(openapiYAML)
-	}))
-	m.HandleFunc("GET /llms.txt", wrap("GET /llms.txt", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(buildOpenAPI(s.routeSpecs))
+	})
+	route("GET /llms.txt", "Machine-readable project overview", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		_, _ = w.Write(llmsTXT)
-	}))
+	})
+
 	// Cluster / instances
-	m.HandleFunc("GET /api/instances", wrap("GET /api/instances", s.listInstances))
-	m.HandleFunc("GET /api/cluster", wrap("GET /api/cluster", s.cluster))
+	route("GET /api/instances", "Configured instances (no tokens)", s.listInstances)
+	route("GET /api/cluster", "Aggregated status + processes for all instances (one dead instance never breaks the others)", s.cluster)
 
 	// Per-instance routes
-	m.HandleFunc("GET /api/instances/{id}/processes", wrap("GET /api/instances/{id}/processes", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })))
-	m.HandleFunc("GET /api/instances/{id}/process/{name}", wrap("GET /api/instances/{id}/process/{name}", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })))
-	m.HandleFunc("GET /api/instances/{id}/process/{name}/ports", wrap("GET /api/instances/{id}/process/{name}/ports", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })))
-	m.HandleFunc("GET /api/instances/{id}/process/{name}/logs", wrap("GET /api/instances/{id}/process/{name}/logs", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.processLogs })))
-	m.HandleFunc("DELETE /api/instances/{id}/process/{name}/logs", wrap("DELETE /api/instances/{id}/process/{name}/logs", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("DELETE", "/process/logs/{name}") })))
-	m.HandleFunc("GET /api/instances/{id}/graph", wrap("GET /api/instances/{id}/graph", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/graph") })))
-	m.HandleFunc("GET /api/instances/{id}/project", wrap("GET /api/instances/{id}/project", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.project })))
-	m.HandleFunc("GET /api/instances/{id}/history", wrap("GET /api/instances/{id}/history", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.getHistory })))
-	m.HandleFunc("POST /api/instances/{id}/process/{name}/start", wrap("POST /api/instances/{id}/process/{name}/start", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })))
-	m.HandleFunc("POST /api/instances/{id}/process/{name}/restart", wrap("POST /api/instances/{id}/process/{name}/restart", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })))
-	m.HandleFunc("PATCH /api/instances/{id}/process/{name}/stop", wrap("PATCH /api/instances/{id}/process/{name}/stop", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })))
-	m.HandleFunc("PATCH /api/instances/{id}/processes/stop", wrap("PATCH /api/instances/{id}/processes/stop", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })))
-	m.HandleFunc("POST /api/instances/{id}/project/stop", wrap("POST /api/instances/{id}/project/stop", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })))
-	m.HandleFunc("POST /api/instances/{id}/namespace/{name}/start", wrap("POST /api/instances/{id}/namespace/{name}/start", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/start/{name}") })))
-	m.HandleFunc("POST /api/instances/{id}/namespace/{name}/stop", wrap("POST /api/instances/{id}/namespace/{name}/stop", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/stop/{name}") })))
-	m.HandleFunc("POST /api/instances/{id}/namespace/{name}/restart", wrap("POST /api/instances/{id}/namespace/{name}/restart", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/restart/{name}") })))
+	inst := func(pattern, summary string, build func(*InstanceRuntime) http.HandlerFunc, opts ...routeOpt) {
+		route(pattern, summary, s.instanceHandler(build), append([]routeOpt{instanceNotFound()}, opts...)...)
+	}
+	inst("GET /api/instances/{id}/processes", "List processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })
+	inst("GET /api/instances/{id}/process/{name}", "Process detail (merges /process/:name + /process/info/:name)", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })
+	inst("GET /api/instances/{id}/process/{name}/ports", "Ports of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })
+	inst("GET /api/instances/{id}/process/{name}/logs", "Logs of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processLogs }, withQuery("endOffset", "limit"))
+	inst("DELETE /api/instances/{id}/process/{name}/logs", "Clear logs of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("DELETE", "/process/logs/{name}") })
+	inst("GET /api/instances/{id}/graph", "Dependency graph", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/graph") })
+	inst("GET /api/instances/{id}/project", "Project name + state", func(rt *InstanceRuntime) http.HandlerFunc { return rt.project })
+	inst("GET /api/instances/{id}/history", "State-transition history", func(rt *InstanceRuntime) http.HandlerFunc { return rt.getHistory }, withQuery("name", "limit"))
+	inst("POST /api/instances/{id}/process/{name}/start", "Start a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })
+	inst("POST /api/instances/{id}/process/{name}/restart", "Restart a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })
+	inst("PATCH /api/instances/{id}/process/{name}/stop", "Stop a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })
+	inst("PATCH /api/instances/{id}/processes/stop", "Stop all processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })
+	inst("POST /api/instances/{id}/project/stop", "Stop the project of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })
+	inst("POST /api/instances/{id}/namespace/{name}/start", "Start a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/start/{name}") })
+	inst("POST /api/instances/{id}/namespace/{name}/stop", "Stop a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/stop/{name}") })
+	inst("POST /api/instances/{id}/namespace/{name}/restart", "Restart a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/restart/{name}") })
+	record("GET /api/instances/{id}/states/ws", "WebSocket bridge to upstream /process/states/ws", instanceNotFound(), wsRoute())
 	m.HandleFunc("/api/instances/{id}/states/ws", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.statesWS(s) }))
+	record("GET /api/instances/{id}/logs/ws", "WebSocket bridge to upstream /process/logs/ws", instanceNotFound(), wsRoute())
 	m.HandleFunc("/api/instances/{id}/logs/ws", s.instanceHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.logsWS(s) }))
 
 	// Backward-compat single-instance routes (default instance)
-	m.HandleFunc("GET /api/live", wrap("GET /api/live", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/live") })))
-	m.HandleFunc("GET /api/processes", wrap("GET /api/processes", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })))
-	m.HandleFunc("GET /api/process/{name}", wrap("GET /api/process/{name}", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })))
-	m.HandleFunc("GET /api/process/{name}/ports", wrap("GET /api/process/{name}/ports", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })))
-	m.HandleFunc("GET /api/graph", wrap("GET /api/graph", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/graph") })))
-	m.HandleFunc("GET /api/project", wrap("GET /api/project", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.project })))
-	m.HandleFunc("GET /api/process/{name}/logs", wrap("GET /api/process/{name}/logs", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.processLogs })))
-	m.HandleFunc("DELETE /api/process/{name}/logs", wrap("DELETE /api/process/{name}/logs", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("DELETE", "/process/logs/{name}") })))
-	m.HandleFunc("GET /api/history", wrap("GET /api/history", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.getHistory })))
-	m.HandleFunc("POST /api/process/{name}/start", wrap("POST /api/process/{name}/start", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })))
-	m.HandleFunc("POST /api/process/{name}/restart", wrap("POST /api/process/{name}/restart", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })))
-	m.HandleFunc("PATCH /api/process/{name}/stop", wrap("PATCH /api/process/{name}/stop", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })))
-	m.HandleFunc("PATCH /api/processes/stop", wrap("PATCH /api/processes/stop", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })))
-	m.HandleFunc("POST /api/project/stop", wrap("POST /api/project/stop", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })))
+	def := func(pattern, summary string, build func(*InstanceRuntime) http.HandlerFunc, opts ...routeOpt) {
+		route(pattern, summary, s.defaultHandler(build), append([]routeOpt{noInstances(), asDeprecated()}, opts...)...)
+	}
+	def("GET /api/live", "Upstream liveness", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/live") })
+	def("GET /api/processes", "List processes", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/processes") })
+	def("GET /api/process/{name}", "Process detail", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processDetail })
+	def("GET /api/process/{name}/ports", "Ports of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/process/ports/{name}") })
+	def("GET /api/graph", "Dependency graph", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("GET", "/graph") })
+	def("GET /api/project", "Project name + state", func(rt *InstanceRuntime) http.HandlerFunc { return rt.project })
+	def("GET /api/process/{name}/logs", "Logs of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.processLogs }, withQuery("endOffset", "limit"))
+	def("DELETE /api/process/{name}/logs", "Clear logs of one process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("DELETE", "/process/logs/{name}") })
+	def("GET /api/history", "State-transition history", func(rt *InstanceRuntime) http.HandlerFunc { return rt.getHistory }, withQuery("name", "limit"))
+	def("POST /api/process/{name}/start", "Start a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })
+	def("POST /api/process/{name}/restart", "Restart a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })
+	def("PATCH /api/process/{name}/stop", "Stop a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })
+	def("PATCH /api/processes/stop", "Stop all processes", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })
+	def("POST /api/project/stop", "Stop the project", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })
+	record("GET /api/states/ws", "WebSocket bridge to default instance states", noInstances(), wsRoute())
 	m.HandleFunc("/api/states/ws", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.statesWS(s) }))
+	record("GET /api/logs/ws", "WebSocket bridge to default instance logs", noInstances(), wsRoute())
 	m.HandleFunc("/api/logs/ws", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.logsWS(s) }))
 
 	m.Handle("/", http.FileServer(fs))

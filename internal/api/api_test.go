@@ -161,6 +161,15 @@ func TestVersionHealthReady(t *testing.T) {
 	if _, ok := v["version"]; !ok {
 		t.Fatalf("version missing version field: %s", rec.Body.String())
 	}
+
+	// The spec is generated from the route table; spot-check that real routes
+	// (including one with path params) made it in.
+	spec := get(t, srv, "/openapi.yaml").Body.String()
+	for _, p := range []string{"/api/cluster", "/api/instances/{id}/processes", "/api/process/{name}/logs"} {
+		if !strings.Contains(spec, p) {
+			t.Fatalf("openapi.yaml missing %s:\n%s", p, spec)
+		}
+	}
 }
 
 func TestUnknownInstanceIs404Problem(t *testing.T) {

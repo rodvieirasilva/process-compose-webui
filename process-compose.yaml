@@ -11,7 +11,7 @@
 
 processes:
   process-compose-webui:
-    # Go binary (single static file, linux/arm64), built with `make build`
+    # Go binary (single static file, linux/arm64), built with `mise run build`
     # and copied to /opt/homelab/process-compose-webui/process-compose-webui.
     command: /opt/homelab/process-compose-webui/process-compose-webui --config /opt/homelab/process-compose-webui/config.yaml
     working_dir: /opt/homelab/process-compose-webui

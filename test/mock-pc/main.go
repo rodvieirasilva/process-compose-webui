@@ -148,6 +148,14 @@ func main() {
 		mu.Unlock()
 		writeJSON(w, map[string]any{"status": "ok"})
 	})
+	for _, act := range []string{"start", "stop", "restart"} {
+		mux.HandleFunc("/api/v1/namespace/"+act+"/", func(w http.ResponseWriter, r *http.Request) {
+			if !auth(w, r) {
+				return
+			}
+			writeJSON(w, map[string]any{"status": "ok"})
+		})
+	}
 	mux.HandleFunc("/api/v1/process/states/ws", func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("X-PC-Token-Key") != token {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)

@@ -13,29 +13,54 @@ experimental = true
 description = "Start the Go BFF (frontend dev server runs separately: cd frontend && npm run dev)"
 run = "go run ./cmd/process-compose-webui"
 
+[tasks.frontend]
+description = "Build the frontend and stage dist into cmd/process-compose-webui/dist"
+run = "cd frontend && npm ci && npm run build && rm -rf ../cmd/process-compose-webui/dist && cp -r dist ../cmd/process-compose-webui/dist"
+
 [tasks.build]
 description = "Build the frontend, then the linux/arm64 binary"
-run = "make build"
+depends = ["frontend"]
+run = '''
+set -eu
+VERSION="${VERSION:-v0.1.0-dev}"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+LDFLAGS="-s -w -X github.com/rodvieirasilva/process-compose-webui/internal/version.Version=$VERSION -X github.com/rodvieirasilva/process-compose-webui/internal/version.Commit=$COMMIT -X github.com/rodvieirasilva/process-compose-webui/internal/version.Date=$DATE -X github.com/rodvieirasilva/process-compose-webui/internal/version.ReleaseURL=https://github.com/rodvieirasilva/process-compose-webui/releases/tag/$VERSION"
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags="$LDFLAGS" -o process-compose-webui-linux-arm64 ./cmd/process-compose-webui
+'''
+
+[tasks.build-amd64]
+description = "Build the frontend, then the linux/amd64 binary"
+depends = ["frontend"]
+run = '''
+set -eu
+VERSION="${VERSION:-v0.1.0-dev}"
+COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+LDFLAGS="-s -w -X github.com/rodvieirasilva/process-compose-webui/internal/version.Version=$VERSION -X github.com/rodvieirasilva/process-compose-webui/internal/version.Commit=$COMMIT -X github.com/rodvieirasilva/process-compose-webui/internal/version.Date=$DATE -X github.com/rodvieirasilva/process-compose-webui/internal/version.ReleaseURL=https://github.com/rodvieirasilva/process-compose-webui/releases/tag/$VERSION"
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="$LDFLAGS" -o process-compose-webui-linux-amd64 ./cmd/process-compose-webui
+'''
 
 [tasks.build-all]
 description = "Build linux amd64 + arm64 binaries"
-run = "make build-all"
+depends = ["build", "build-amd64"]
+run = "echo 'built linux/amd64 + linux/arm64'"
 
-[tasks.frontend]
-description = "Build the frontend and stage dist into cmd/process-compose-webui/dist"
-run = "make frontend"
+[tasks.clean]
+description = "Remove build outputs"
+run = "rm -f process-compose-webui-linux-arm64 process-compose-webui-linux-amd64 && rm -rf frontend/dist cmd/process-compose-webui/dist .build"
 
 [tasks.lint]
 description = "go vet + gofmt check + svelte-check + shellcheck"
-run = "test -d cmd/process-compose-webui/dist || make frontend && test -z \"$(gofmt -l cmd internal test)\" && go vet ./... && cd test/mock-pc && go vet ./... && cd ../.. && cd frontend && npm run check && cd .. && shellcheck test/*.sh"
+run = "test -d cmd/process-compose-webui/dist || mise run frontend && test -z \"$(gofmt -l cmd internal test)\" && go vet ./... && cd test/mock-pc && go vet ./... && cd ../.. && cd frontend && npm run check && cd .. && shellcheck test/*.sh"
 
 [tasks.format]
 description = "Auto-format Go and frontend code"
-run = "gofmt -w cmd internal test && cd frontend && npx prettier --write 'src/**/*.{ts,svelte}' 'index.html'"
+run = "gofmt -w cmd internal test && cd frontend && npx prettier --write 'src/**/*.{ts,svelte}' 'e2e/**/*.ts' 'playwright.config.ts' 'index.html'"
 
 [tasks.format-check]
 description = "Check formatting without changing files (CI)"
-run = "test -z \"$(gofmt -l cmd internal test)\" && cd frontend && npx prettier --check 'src/**/*.{ts,svelte}' 'index.html'"
+run = "test -z \"$(gofmt -l cmd internal test)\" && cd frontend && npx prettier --check 'src/**/*.{ts,svelte}' 'e2e/**/*.ts' 'playwright.config.ts' 'index.html'"
 
 [tasks.dupes]
 description = "Copy-paste / clone detection (jscpd via npx; skipped with a note if unavailable offline)"
@@ -47,6 +72,7 @@ run = "mkdir -p .build && go test ./internal/... -coverprofile=.build/coverage.o
 
 [tasks.test-e2e]
 description = "End-to-end test against two mock process-compose instances"
+depends = ["build-amd64"]
 run = "bash test/run-mock-test.sh"
 
 [tasks.secrets]

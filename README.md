@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/media/logo.svg" width="112" alt="process-compose-webui logo" />
+</p>
+
 # process-compose-webui
 
 Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a Go BFF + Svelte 5 + TanStack Query dashboard that aggregates **multiple independent process-compose instances** (a homelab "cluster"), configured as code.
@@ -74,11 +78,19 @@ browser ──► process-compose-webui (Go BFF, 127.0.0.1:18081, embeds Svelte 
 
 ## API
 
-See [internal/api/openapi.yaml](internal/api/openapi.yaml) or `GET /openapi.yaml` on a running instance. Try them from [api.http](api.http). Legacy single-instance routes (`/api/processes`, `/api/process/{name}`, …) still work and default to the first configured instance.
+The OpenAPI spec is generated from the route table in `internal/api/routes.go` and served at `GET /openapi.yaml` on a running instance. Try the endpoints from [api.http](api.http). Legacy single-instance routes (`/api/processes`, `/api/process/{name}`, …) still work and default to the first configured instance.
 
 ## Screenshots
 
-_TODO — see [docs/media.md](docs/media.md). No automated screenshot tooling yet; capture the Processes view + drawer before 0.2.0._
+| Processes (all instances) | Process drawer |
+| --- | --- |
+| ![Processes view](docs/media/processes.png) | ![Process drawer with logs](docs/media/drawer.png) |
+
+| Dependency graph | Mobile |
+| --- | --- |
+| ![Dependency graph](docs/media/graph.png) | ![Mobile view](docs/media/mobile.png) |
+
+Captured against two mock process-compose instances (`moto` + `pc2`); see [docs/media.md](docs/media.md).
 
 ## Development
 
@@ -94,8 +106,9 @@ Releases: see [RELEASE.md](RELEASE.md). Changelog: [CHANGELOG.md](CHANGELOG.md).
 
 ## Checklist deviations (ai-utils engineering-guides)
 
-- **API coverage 76.5%** (goal ≥80%): `internal/config` 83.5%, `internal/history` 80.2%, `internal/logging` 84.4%, `internal/version` 100%. The uncovered `internal/api` lines are upstream-error paths in the proxy/WS bridge; tracked as issue #1.
+- **API coverage 78.1%** (goal ≥80%): `internal/config` 82.8%, `internal/history` 80.2%, `internal/logging` 84.4%, `internal/version` 100%, total 79.3%. The uncovered `internal/api` lines are upstream-error paths in the proxy/WS bridge; tracked as issue #1.
 - **`/metrics`**: cheap JSON counters, not Prometheus format (accepted: no Prometheus in the Moto stack; a Prometheus exporter is issue #2).
 - **Project name / alerts bell** show the default instance when "All instances" is selected (accepted: per-instance data is shown in the table/drawer; full per-instance project switching is issue #3).
-- **Screenshots**: none yet (see docs/media.md).
-- **Bundle budget**: frontend JS 229.98 kB raw / 74.71 kB gzip, under the 250 kB raw budget.
+- **Screenshots**: checked in under `docs/media/` and linked from the README, but not automated yet (see docs/media.md).
+- **E2E depth**: Playwright runs real browser journeys against the mock stack (Chromium via system Chrome only); Firefox/WebKit, automated a11y (axe) and visual-regression layers are not set up yet.
+- **Bundle budget**: frontend JS 230.57 kB raw / 74.86 kB gzip, under the 250 kB raw budget.
