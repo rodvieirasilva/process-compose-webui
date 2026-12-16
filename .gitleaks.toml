@@ -1,0 +1,9 @@
+# gitleaks config — extends the default ruleset with project-specific
+# allowlists. The test token "test-token-1234567890abcdef" is a fake used
+# only by the mock in test/ and is explicitly allowed below.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "test-only fake token used by the mock process-compose server"
+regexes = ["test-token-1234567890abcdef"]
