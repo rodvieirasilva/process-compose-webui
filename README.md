@@ -17,9 +17,15 @@ Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a
 - **Config as code** — `config.yaml` (see `config.example.yaml`) + env overrides + CLI flags, precedence flags > env > config file > defaults. Tokens are never in config — only the env-var name (`token_env`).
 - **Live updates** — WebSocket bridges to each instance's `/process/states/ws` and `/process/logs/ws`; polling fallback every 2s if the WS is down.
 - **History** — process-compose has no history endpoint, so the BFF records state transitions per instance to `history-<id>.jsonl` (200/process) and serves them at `/api/instances/{id}/history`.
-- **Oxmgr-style layout, Arcane-style look** — process table grouped by namespace, right drawer with Logs / Details / History tabs, alerts bell, dark-first glass UI, mobile-first.
+- **Oxmgr-style layout, Arcane-style look** — process table grouped by namespace, right drawer with Logs / Details / History tabs, alerts bell, dark-first glass UI, mobile-first. See [Design & visual inspiration](#design--visual-inspiration).
 - **Ops endpoints** — `GET /healthz`, `GET /readyz`, `GET /version` (SemVer + commit + UTC build timestamp + release URL), `GET /metrics`, `GET /openapi.yaml`, `GET /llms.txt`.
 - **Security** — binds `127.0.0.1:18081` by default; reach it over Tailscale. The token lives server-side only (sent as `X-PC-Token-Key`), never in the browser, never in logs, never in config.
+
+## Design & visual inspiration
+
+**Logo** — a flame inside an app window. The flame is [process-compose](https://github.com/F1bonacc1/process-compose) itself; the window is this UI wrapping it. Dark rounded square (`#09090b`), flame gradient amber to orange (`#fbbf24` → `#f97316`), with the window's title bar and a green dot for the running process. Source of truth: [`docs/media/logo.svg`](docs/media/logo.svg) — see [docs/media.md](docs/media.md) for every place it is used (favicon set, OG image, header, repo icon).
+
+**UI** — layout and functionality follow [Oxmgr](https://github.com/Vladimir-Urik/OxMgr) (process table grouped by namespace, right drawer with Logs / Details / History tabs, alerts bell, live updates, process history), and the visual system follows [Arcane](https://github.com/getarcaneapp/arcane) (dark-first glass UI, Svelte + TanStack Query, single page, no left sidebar). [Dagu](https://github.com/dagu-org/dagu) was studied and deliberately not copied — it is a workflow/DAG scheduler for jobs that finish, the wrong model for long-running services.
 
 ## Quick start (mise)
 
