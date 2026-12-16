@@ -91,6 +91,7 @@ The OpenAPI spec is generated from the route table in `internal/api/routes.go` a
 | ![Dependency graph](docs/media/graph.png) | ![Mobile view](docs/media/mobile.png) |
 
 Captured against two mock process-compose instances (`moto` + `pc2`); see [docs/media.md](docs/media.md).
+The logo (`docs/media/logo.svg`) is also the social preview image (`docs/media/og.png`, 1200×630) and the app header/favicon — see [docs/media.md](docs/media.md#logo).
 
 ## Development
 

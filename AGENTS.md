@@ -6,6 +6,7 @@ Rules for agents working in this repo (ai-utils engineering-guides style).
 
 - **No secrets ever.** Tokens live in env vars named by `token_env` in config. Never write a token value into config, code, docs, tests (except the fake `test-token-1234567890abcdef` used by the mock), or commit messages. Run `mise run secrets` (gitleaks) before committing.
 - **Public repo, no personal material.** No chat history, names, emails, phone numbers, or device identifiers in code/docs.
+- **Logo source of truth:** `docs/media/logo.svg`. `frontend/public/favicon.svg` and `frontend/public/logo.svg` are byte-identical copies; never edit a copy — edit the source and re-run `docs/media/generate-assets.mjs` (see `docs/media.md`). All favicon/OG/icon PNGs are generated from it with sharp (one-off, not a repo dependency).
 - **Validate before committing:** `mise run test` (lint + gitleaks) at minimum; `mise run check` before pushing.
 - **Keep docs in sync.** If you change config schema, endpoints, ports, or CLI flags, update README.md, docs/config.md, the route table in internal/api/routes.go (the OpenAPI spec is generated from it), api.http, and llms.txt in the same change.
 - **Minimal dependencies.** Go: gorilla/websocket + yaml.v3 only. Frontend: Svelte 5 + TanStack Query + bits-ui + lucide + mode-watcher. Justify any new dep in the PR.

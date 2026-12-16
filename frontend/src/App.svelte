@@ -151,6 +151,7 @@
 		class="sticky top-0 z-40 -mx-3 border-b border-border bg-background/80 px-3 py-3 backdrop-blur-xl sm:-mx-4 sm:px-4"
 	>
 		<div class="flex flex-wrap items-center gap-2">
+			<img src="/favicon.svg" alt="process-compose-webui logo" class="h-7 w-7 rounded-lg" />
 			<h1 class="text-base font-bold tracking-tight">Moto Homelab</h1>
 			<span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">
 				{projectName}
