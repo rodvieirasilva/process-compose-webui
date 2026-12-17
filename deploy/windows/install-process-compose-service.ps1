@@ -52,6 +52,7 @@ param(
     [string]$ServiceAccountUser,
     [string]$ServiceAccountPassword,
     [string]$InstallDir = (Join-Path $env:ProgramData 'process-compose-service'),
+    [string]$TemplatePath,
     [string]$WinSWExe,
     [string]$WinSWUrl = 'https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe',
     [switch]$Restart,
@@ -59,6 +60,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if (-not $TemplatePath) {
+    $TemplatePath = Join-Path $PSScriptRoot 'process-compose-service.xml.template'
+}
 $serviceExe = Join-Path $InstallDir "$ServiceName-service.exe"
 $serviceXml = Join-Path $InstallDir "$ServiceName-service.xml"
 
@@ -98,7 +102,9 @@ $logDir = Join-Path $InstallDir 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 if ($WinSWExe) {
-    Copy-Item (Resolve-Path $WinSWExe).Path $serviceExe -Force
+    if (-not (Test-Path $serviceExe)) {
+        Copy-Item (Resolve-Path $WinSWExe).Path $serviceExe -Force
+    }
 } elseif (-not (Test-Path $serviceExe)) {
     Write-Host "Downloading WinSW from $WinSWUrl"
     Invoke-WebRequest -UseBasicParsing -Uri $WinSWUrl -OutFile $serviceExe
@@ -111,9 +117,6 @@ if ($WrapperScript) {
     $executable = $ProcessComposeExe
     $arguments = "up -f `"$ConfigFile`" --address $Address -p $Port -t=false"
 }
-$escapedArgs = [System.Security.SecurityElement]::Escape($arguments)
-$escapedExe = [System.Security.SecurityElement]::Escape($executable)
-$escapedWork = [System.Security.SecurityElement]::Escape($WorkingDirectory)
 
 $accountXml = ''
 if ($ServiceAccountUser) {
@@ -126,23 +129,17 @@ if ($ServiceAccountUser) {
 "@
 }
 
-$xml = @"
-<service>
-  <id>$ServiceName</id>
-  <name>$DisplayName</name>
-  <description>$Description</description>
-  <executable>$escapedExe</executable>
-  <arguments>$escapedArgs</arguments>
-  <workingdirectory>$escapedWork</workingdirectory>
-  <logpath>$(Join-Path $logDir $ServiceName)</logpath>
-  <log mode="roll-by-size">
-    <sizeThreshold>10240</sizeThreshold>
-    <keepFiles>8</keepFiles>
-  </log>
-$accountXml  <onfailure action="restart" delay="10 sec"/>
-  <stoptimeout>30 sec</stoptimeout>
-</service>
-"@
+if (-not (Test-Path $TemplatePath)) { throw "Missing service XML template: $TemplatePath" }
+$escape = { param($v) [System.Security.SecurityElement]::Escape([string]$v) }
+$xml = Get-Content -Raw -Path $TemplatePath
+$xml = $xml.Replace('{{SERVICE_NAME}}', (& $escape $ServiceName))
+$xml = $xml.Replace('{{DISPLAY_NAME}}', (& $escape $DisplayName))
+$xml = $xml.Replace('{{DESCRIPTION}}', (& $escape $Description))
+$xml = $xml.Replace('{{EXECUTABLE}}', (& $escape $executable))
+$xml = $xml.Replace('{{ARGUMENTS}}', (& $escape $arguments))
+$xml = $xml.Replace('{{WORKING_DIRECTORY}}', (& $escape $WorkingDirectory))
+$xml = $xml.Replace('{{LOG_PATH}}', (& $escape (Join-Path $logDir $ServiceName)))
+$xml = $xml.Replace('{{SERVICE_ACCOUNT}}', $accountXml.TrimEnd())
 # WinSW expects the XML next to the exe with the same base name.
 Set-Content -Path $serviceXml -Value $xml -Encoding UTF8
 
