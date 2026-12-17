@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -168,3 +169,43 @@ func errUpstreamStatus(code int) error {
 type upstreamError struct{ msg string }
 
 func (e *upstreamError) Error() string { return e.msg }
+
+// stopAllProcesses stops every process of one instance. process-compose
+// expects a JSON array of process names on PATCH /processes/stop ([] means
+// none), so the BFF resolves the list itself and sends it.
+func (rt *InstanceRuntime) stopAllProcesses(w http.ResponseWriter, r *http.Request) {
+	procs, err := rt.fetchProcesses(r)
+	if err != nil {
+		writeProblem(w, http.StatusBadGateway, "upstream_error", "process-compose error", err.Error())
+		return
+	}
+	names := make([]string, 0, len(procs))
+	for _, p := range procs {
+		if name, _ := p["name"].(string); name != "" {
+			names = append(names, name)
+		}
+	}
+	body, _ := json.Marshal(names)
+	u := strings.TrimSuffix(rt.Inst.APIURL, "/") + "/processes/stop"
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPatch, u, bytes.NewReader(body))
+	if err != nil {
+		writeProblem(w, http.StatusBadGateway, "upstream_error", "Bad upstream request", err.Error())
+		return
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if rt.Inst.HasToken {
+		req.Header.Set("X-PC-Token-Key", rt.Inst.Token)
+	}
+	resp, err := rt.client.Do(req)
+	if err != nil {
+		writeProblem(w, http.StatusBadGateway, "upstream_unreachable", "process-compose unreachable", err.Error())
+		return
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK {
+		writeProblem(w, http.StatusBadGateway, "upstream_error", "process-compose error", string(respBody))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"status": "stopped", "processes": names})
+}

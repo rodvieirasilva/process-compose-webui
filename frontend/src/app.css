@@ -2,6 +2,18 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Tailwind v4 resets buttons to cursor: default; interactive controls should
+   look clickable (the "buttons don't work" feeling was just the missing hand). */
+@layer base {
+	button:not(:disabled),
+	[role='button']:not([aria-disabled='true']),
+	select:not(:disabled),
+	summary,
+	label[for] {
+		cursor: pointer;
+	}
+}
+
 /* Arcane-style visual system: OKLCH, translucent cards, backdrop blur, rounded-xl. */
 :root {
 	--background: oklch(0.99 0 0);

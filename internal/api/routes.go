@@ -77,7 +77,7 @@ func (s *Server) routes(fs http.FileSystem) {
 	inst("POST /api/instances/{id}/process/{name}/restart", "Restart a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })
 	inst("PATCH /api/instances/{id}/process/{name}/stop", "Stop a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })
 	inst("PATCH /api/instances/{id}/process/{name}/scale/{scale}", "Scale a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/scale/{name}/{scale}") })
-	inst("PATCH /api/instances/{id}/processes/stop", "Stop all processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })
+	inst("PATCH /api/instances/{id}/processes/stop", "Stop all processes of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.stopAllProcesses })
 	inst("POST /api/instances/{id}/project/stop", "Stop the project of one instance", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })
 	inst("POST /api/instances/{id}/namespace/{name}/start", "Start a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/start/{name}") })
 	inst("POST /api/instances/{id}/namespace/{name}/stop", "Stop a namespace", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/namespace/stop/{name}") })
@@ -106,7 +106,7 @@ func (s *Server) routes(fs http.FileSystem) {
 	def("POST /api/process/{name}/start", "Start a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/start/{name}") })
 	def("POST /api/process/{name}/restart", "Restart a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/process/restart/{name}") })
 	def("PATCH /api/process/{name}/stop", "Stop a process", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/process/stop/{name}") })
-	def("PATCH /api/processes/stop", "Stop all processes", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("PATCH", "/processes/stop") })
+	def("PATCH /api/processes/stop", "Stop all processes", func(rt *InstanceRuntime) http.HandlerFunc { return rt.stopAllProcesses })
 	def("POST /api/project/stop", "Stop the project", func(rt *InstanceRuntime) http.HandlerFunc { return rt.proxy("POST", "/project/stop") })
 	record("GET /api/states/ws", "WebSocket bridge to default instance states", noInstances(), wsRoute())
 	m.HandleFunc("/api/states/ws", s.defaultHandler(func(rt *InstanceRuntime) http.HandlerFunc { return rt.statesWS(s) }))
@@ -221,7 +221,9 @@ func (rt *InstanceRuntime) processDetail(w http.ResponseWriter, r *http.Request)
 			}
 		}
 	}
-	writeJSON(w, http.StatusOK, base)
+	// Same normalization as the list: process-compose says `status` and an
+	// array namespace; the UI speaks `state`.
+	writeJSON(w, http.StatusOK, normalizeProcesses([]map[string]any{base})[0])
 }
 
 func (rt *InstanceRuntime) project(w http.ResponseWriter, r *http.Request) {

@@ -195,7 +195,13 @@ export function stopAllMutation(instanceId = 'default') {
 	const base =
 		instanceId === 'default' ? '/api' : `/api/instances/${encodeURIComponent(instanceId)}`;
 	return createMutation({
-		mutationFn: () => req(`${base}/processes/stop`, { method: 'PATCH' }),
+		mutationFn: () =>
+			req(`${base}/processes/stop`, {
+				method: 'PATCH',
+				headers: { 'Content-Type': 'application/json' },
+				// process-compose expects a JSON array of process names; [] = all.
+				body: '[]'
+			}),
 		onSuccess: () => {
 			void client.invalidateQueries({ queryKey: keys.processes(instanceId) });
 			void client.invalidateQueries({ queryKey: keys.cluster });

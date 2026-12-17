@@ -155,12 +155,15 @@ func (rt *InstanceRuntime) subscribeOnce(ctx context.Context) error {
 	}
 }
 
-// ProcessStateEvent is the shape process-compose sends on states/ws.
+// ProcessStateEvent is the shape process-compose sends on states/ws. `state`
+// is a string in old versions and a full process object in v1.x
+// ({"snapshot":true,"state":{...}}), so it is decoded by hand.
 type ProcessStateEvent struct {
-	Name    string `json:"name"`
-	State   string `json:"state"`
-	PID     int    `json:"pid"`
-	Process *struct {
+	Name     string          `json:"name"`
+	PID      int             `json:"pid"`
+	State    json.RawMessage `json:"state"`
+	Snapshot bool            `json:"snapshot"`
+	Process  *struct {
 		Name  string `json:"name"`
 		State string `json:"state"`
 		PID   int    `json:"pid"`
@@ -173,7 +176,33 @@ func (rt *InstanceRuntime) recordEvent(raw []byte) {
 	if err := json.Unmarshal(raw, &ev); err != nil {
 		return
 	}
-	name, state, pid := ev.Name, ev.State, ev.PID
+	name, pid := ev.Name, ev.PID
+	var state string
+	if len(ev.State) > 0 {
+		var flat string
+		if err := json.Unmarshal(ev.State, &flat); err == nil {
+			state = flat
+		} else {
+			var obj struct {
+				Name   string `json:"name"`
+				State  string `json:"state"`
+				Status string `json:"status"`
+				PID    int    `json:"pid"`
+			}
+			if err := json.Unmarshal(ev.State, &obj); err == nil {
+				if obj.Name != "" {
+					name = obj.Name
+				}
+				if obj.PID != 0 {
+					pid = obj.PID
+				}
+				state = obj.State
+				if state == "" {
+					state = obj.Status
+				}
+			}
+		}
+	}
 	if ev.Process != nil {
 		if ev.Process.Name != "" {
 			name = ev.Process.Name
@@ -186,6 +215,14 @@ func (rt *InstanceRuntime) recordEvent(raw []byte) {
 		}
 	}
 	if name == "" || state == "" {
+		return
+	}
+	// The initial snapshot is the current state, not a transition: remember
+	// it so the next event has the right `from`, but do not record it.
+	if ev.Snapshot {
+		rt.mu.Lock()
+		rt.lastState[name] = state
+		rt.mu.Unlock()
 		return
 	}
 	rt.mu.Lock()

@@ -122,7 +122,7 @@ The logo (`docs/media/logo.svg`) is also the social preview image (`docs/media/o
 ```sh
 mise run check     # lint + format:check + tests + e2e + gitleaks
 mise run test      # go test ./internal/... with coverage
-mise run test-e2e  # two mock process-compose instances (moto + pc2)
+mise run test-e2e  # two mock instances + a real process-compose (actions, stop-all)
 mise run secrets   # gitleaks
 mise run release   # goreleaser dry-run (no publish)
 ```

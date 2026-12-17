@@ -71,9 +71,9 @@ description = "Go unit tests with coverage (config/history/api) + svelte-check"
 run = "mkdir -p .build && go test ./internal/... -coverprofile=.build/coverage.out -covermode=atomic && go tool cover -func=.build/coverage.out | tail -1 && cd frontend && npm run check"
 
 [tasks.test-e2e]
-description = "End-to-end test against two mock process-compose instances"
+description = "E2E: two mock instances + a real process-compose (actions, stop-all)"
 depends = ["build-amd64"]
-run = "bash test/run-mock-test.sh"
+run = "bash test/run-mock-test.sh && bash test/run-real-pc-test.sh"
 
 [tasks.secrets]
 description = "Scan git history and workspace for leaked credentials with gitleaks"
