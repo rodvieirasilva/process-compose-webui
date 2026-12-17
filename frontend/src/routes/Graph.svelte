@@ -41,5 +41,11 @@
 
 <GraphView
 	states={list}
-	onOpen={(n) => onOpen(n, (list.find((x) => x.name === n)?.instanceId as string) ?? instanceId)}
+	{instanceId}
+	onOpen={(n) =>
+		onOpen(
+			n,
+			(list.find((x) => x.name === n)?.instanceId as string) ??
+				(instanceId === 'all' ? 'default' : instanceId)
+		)}
 />

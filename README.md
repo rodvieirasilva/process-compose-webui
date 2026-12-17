@@ -2,13 +2,11 @@
   <img src="docs/media/logo.svg" width="112" alt="process-compose-webui logo" />
 </p>
 
-<p align="center">
-  <img src="assets/icon.png" width="96" alt="process-compose-webui logo" />
-</p>
-
 # process-compose-webui
 
 Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a Go BFF + Svelte 5 + TanStack Query dashboard that aggregates **multiple independent process-compose instances** (a homelab "cluster"), configured as code.
+
+![process-compose-webui demo](docs/media/demo.gif)
 
 > process-compose itself does **not** cluster. "Cluster" here means this UI aggregates N independent process-compose APIs (e.g. a Moto G8 on 18080, a PC, another machine), each with its own API URL + token, in one view.
 
@@ -108,8 +106,6 @@ The OpenAPI spec is generated from the route table in `internal/api/routes.go` a
 
 ## Screenshots
 
-![process-compose-webui demo](docs/media/demo.gif)
-
 | Processes (all instances) | Process drawer |
 | --- | --- |
 | ![Processes view](docs/media/processes.png) | ![Process drawer with logs](docs/media/drawer.png) |
@@ -142,4 +138,4 @@ Windows: `deploy/windows/install-process-compose-service.ps1` installs process-c
 - **Project name / alerts bell** show the default instance when "All instances" is selected (accepted: per-instance data is shown in the table/drawer; full per-instance project switching is issue #3).
 - **Screenshots**: checked in under `docs/media/` and linked from the README, but not automated yet (see docs/media.md).
 - **E2E depth**: Playwright runs real browser journeys against the mock stack (Chromium via system Chrome only); Firefox/WebKit, automated a11y (axe) and visual-regression layers are not set up yet.
-- **Bundle budget**: frontend JS 230.57 kB raw / 74.86 kB gzip, under the 250 kB raw budget.
+- **Bundle budget**: frontend JS ~237 kB raw / ~77 kB gzip, under the 250 kB raw budget.

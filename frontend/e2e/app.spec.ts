@@ -85,7 +85,7 @@ test('graph view renders and navigates back', async ({ page }) => {
 	await page.goto('/');
 	await page.getByRole('button', { name: 'Graph' }).click();
 	await expect(page).toHaveURL(/\/graph$/);
-	await expect(page.getByText('telegram-bot').first()).toBeVisible();
+	await expect(page.getByRole('button', { name: /telegram-bot/ }).first()).toBeVisible();
 	await page.getByRole('button', { name: 'Processes' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(page.getByText('adguard', { exact: true }).first()).toBeVisible();

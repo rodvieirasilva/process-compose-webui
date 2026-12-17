@@ -58,7 +58,7 @@ PC_API_TOKEN_MOTO="$TOKEN" PC_API_TOKEN_PC2="$TOKEN" \
 UI_PID=$!
 sleep 2
 
-check_contains "version endpoint" "http://127.0.0.1:18081/version" "v0.1.0"
+check_contains "version endpoint" "http://127.0.0.1:18081/version" "v0.2.0"
 check_contains "healthz" "http://127.0.0.1:18081/healthz" '"status":"ok"'
 check_contains "instances list (2)" "http://127.0.0.1:18081/api/instances" '"id":"pc2"'
 check_contains "instances list hides token" "http://127.0.0.1:18081/api/instances" '"has_token":true'
