@@ -2,6 +2,33 @@
 
 All notable changes to process-compose-webui. Format follows Keep a Changelog; versioning follows SemVer.
 
+## [0.2.0] — 2026-12-16
+
+### Added
+
+- Configurable UI branding: `ui.title` (default `process-compose-webui`), `ui.footer_note`, `ui.highlight_process` / `ui.highlight_label`, served at `GET /api/ui`; env `PC_UI_TITLE`, `PC_UI_FOOTER_NOTE`.
+- MCP server: Streamable HTTP `POST /mcp` and stdio (`process-compose-webui mcp`); browser WebMCP tools and `SKILL.md`.
+- `GET /api/instances/{id}/processes/ports` (and legacy `/api/processes/ports`): per-process ports fanned out server-side and cached, so the UI avoids N+1.
+- Literal `token:` accepted in the private `config.yaml` (`token_env` wins when its env var is set).
+- Browser E2E with Playwright (unexpected console errors fail the test) plus a headless DOM smoke check in the mock E2E.
+- SPA history fallback: deep links such as `/graph` survive a reload.
+- Windows: `deploy/windows/install-process-compose-service.ps1` installs process-compose as an auto-starting WinSW service.
+
+### Changed
+
+- Shareable URL state: instance, search, filter, drawer process/tab, log filter, stream, follow/wrap, alerts.
+- Drawer and row actions always target the row's own instance.
+- Health column uses process-compose `is_ready` / `has_ready_probe`; ports load from the aggregate endpoint.
+- Dependency graph flattens process-compose's nested `depends_on` payload.
+- Makefile removed: builds and tests run through mise tasks only.
+- Logo is the flame-in-window mark, generated everywhere from `docs/media/logo.svg` (`mise run media`).
+- `/api/cluster` queries instances in parallel with a 5s timeout.
+- Docs: README screenshots and rationale, config reference, media notes.
+
+### Fixed
+
+- Blank screen: the app's queries were created outside the `QueryClientProvider` context.
+
 ## [0.1.0] — 2026-12-16
 
 ### Added

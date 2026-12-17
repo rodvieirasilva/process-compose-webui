@@ -145,7 +145,7 @@ func buildOpenAPI(specs []routeSpec) []byte {
 		OpenAPI: "3.0.3",
 		Info: oaInfo{
 			Title:   "process-compose-webui API",
-			Version: "0.1.0",
+			Version: "0.2.0",
 			Description: "Go BFF for process-compose. Proxies N independent process-compose instances, " +
 				"aggregates them in /api/cluster, and serves the Svelte UI. Tokens are server-side only " +
 				"(X-PC-Token-Key from env, never in the browser).",
@@ -182,7 +182,7 @@ func buildOpenAPI(specs []routeSpec) []byte {
 	}
 	out, err := yaml.Marshal(doc)
 	if err != nil {
-		return []byte("openapi: 3.0.3\ninfo: {title: process-compose-webui API, version: 0.1.0}\npaths: {}\n")
+		return []byte("openapi: 3.0.3\ninfo: {title: process-compose-webui API, version: 0.2.0}\npaths: {}\n")
 	}
 	return out
 }

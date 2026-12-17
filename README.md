@@ -12,6 +12,21 @@ Web UI for [process-compose](https://github.com/F1bonacc1/process-compose) — a
 
 > process-compose itself does **not** cluster. "Cluster" here means this UI aggregates N independent process-compose APIs (e.g. a Moto G8 on 18080, a PC, another machine), each with its own API URL + token, in one view.
 
+## Why a web UI instead of the process-compose TUI?
+
+process-compose already ships a good TUI - for **one terminal, one host, one moment**. My homelab is the opposite: process-compose runs on a phone, a Ryzen NAS and a Dragonboard, and I usually check it from my phone. Over SSH in Termux the TUI is cramped, every host needs its own session, and there is no shared view, no history and no click-to-restart.
+
+This UI is an aggregator in front of the same APIs:
+
+- **One view for N hosts** - cluster cards and the process table merge every instance; one unreachable host never hides the others.
+- **Browser-first** - works on the phone and on the desktop, no terminal or SSH needed.
+- **History the TUI doesn't keep** - state transitions are recorded per instance, so a crash that already recovered is still visible.
+- **Real actions** - start/restart/stop per process, and the view (instance, search, filter, drawer tab, log filter) lives in the URL so it is shareable.
+- **Logs and details in a drawer** - WebSocket logs, JSON pretty-print, per-instance tabs.
+- **Honest health** - a process can be `Running` and still be stuck. Readiness/liveness probes, per-instance errors and the `is_ready` column surface that instead of a green row that means nothing.
+
+It is not a replacement for process-compose: the TUI still owns the config. This UI answers "what is happening right now, across everything".
+
 ![version](https://img.shields.io/github/v/release/rodvieirasilva/process-compose-webui)
 ![license](https://img.shields.io/github/license/rodvieirasilva/process-compose-webui)
 

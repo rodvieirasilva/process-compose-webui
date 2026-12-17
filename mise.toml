@@ -22,7 +22,7 @@ description = "Build the frontend, then the linux/arm64 binary"
 depends = ["frontend"]
 run = '''
 set -eu
-VERSION="${VERSION:-v0.1.0-dev}"
+VERSION="${VERSION:-v0.2.0-dev}"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 LDFLAGS="-s -w -X github.com/rodvieirasilva/process-compose-webui/internal/version.Version=$VERSION -X github.com/rodvieirasilva/process-compose-webui/internal/version.Commit=$COMMIT -X github.com/rodvieirasilva/process-compose-webui/internal/version.Date=$DATE -X github.com/rodvieirasilva/process-compose-webui/internal/version.ReleaseURL=https://github.com/rodvieirasilva/process-compose-webui/releases/tag/$VERSION"
@@ -34,7 +34,7 @@ description = "Build the frontend, then the linux/amd64 binary"
 depends = ["frontend"]
 run = '''
 set -eu
-VERSION="${VERSION:-v0.1.0-dev}"
+VERSION="${VERSION:-v0.2.0-dev}"
 COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 LDFLAGS="-s -w -X github.com/rodvieirasilva/process-compose-webui/internal/version.Version=$VERSION -X github.com/rodvieirasilva/process-compose-webui/internal/version.Commit=$COMMIT -X github.com/rodvieirasilva/process-compose-webui/internal/version.Date=$DATE -X github.com/rodvieirasilva/process-compose-webui/internal/version.ReleaseURL=https://github.com/rodvieirasilva/process-compose-webui/releases/tag/$VERSION"

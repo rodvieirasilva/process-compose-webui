@@ -1,4 +1,4 @@
-# GoReleaser — process-compose-webui v0.1.0
+# GoReleaser — process-compose-webui v0.2.0
 # Triggered by .github/workflows/release.yml on tags v*.
 version: 2
 
